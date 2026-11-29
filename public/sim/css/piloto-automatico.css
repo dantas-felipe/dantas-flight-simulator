@@ -1,0 +1,9 @@
+/* Painel do piloto automático */
+  #dp_ap { width: min(400px, 74vw); }
+  #dp_ap .ap-st { font-size: 12px; font-style: italic; font-weight: 800; letter-spacing: .04em; color: #fff; white-space: nowrap; }
+  #dp_ap .ap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  #dp_ap .ap-b { min-height: 66px; gap: 5px; padding: 6px 4px; }
+  #dp_ap .ap-b small { font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #8091a8; }
+  #dp_ap .ap-b b { font-size: 15px; font-style: italic; font-weight: 800; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #dp_ap .ap-b.on small { color: #d5e9ff; }
+  @media (max-height: 470px) { #dp_ap { width: min(430px, calc(100vw - 270px)); padding: 8px 12px 10px; } #dp_ap .ap-b { min-height: 54px; } #dp_ap .ap-grid { margin-top: 8px; } }

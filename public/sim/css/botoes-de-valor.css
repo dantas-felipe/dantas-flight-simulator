@@ -1,0 +1,6 @@
+/* Botões de valor (arrastar) e painel de trim */
+  /* ===== Botões de valor (arrastar) e painel do piloto automático ===== */
+  .tl.dr { position: relative; cursor: ns-resize; } .tl.dr::after { content: "⇅"; position: absolute; top: 4px; right: 8px; font-size: 11px; color: #7cc2ff; opacity: .55; }
+  .tl.dr.drag { background: linear-gradient(135deg, rgba(31,107,255,.6), rgba(63,164,255,.32)); border-color: #3fa4ff; }
+  #dp_trim .tl.dr { min-width: 150px; min-height: 66px; } #dp_trim .tl.dr b { font-size: 11px; letter-spacing: .14em; color: #8091a8; }
+  #dp_trim .tl.dr .tv { font-size: 26px; font-style: italic; font-weight: 800; color: #fff; letter-spacing: 0; }

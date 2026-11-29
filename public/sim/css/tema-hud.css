@@ -1,0 +1,22 @@
+/* Tema do HUD (painéis escuros + azul) — sobrescreve estilos acima */
+  /* ===== Tema do HUD igual ao da tela inicial (painéis escuros + azul) ===== */
+  .rail, #bar, .dp, #fuelBar, .fd { background: rgba(6,10,16,.88); border: 1px solid rgba(255,255,255,.09); }
+  .rail, .dp, #bar, .fd { border-radius: 12px; }
+  .ri { color: #e9f2ff; font-style: italic; font-weight: 800; border-bottom-color: rgba(255,255,255,.07); }
+  .ri small { color: #7cc2ff; font-style: normal; }
+  .ri:hover { background: rgba(63,164,255,.1); }
+  .ri.on { background: linear-gradient(90deg, rgba(31,107,255,.38), rgba(63,164,255,.1)); border-left-color: #3fa4ff; }
+  .dt { color: #7cc2ff; font-style: italic; font-weight: 800; letter-spacing: .12em; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .tl { background: rgba(24,44,64,.62); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; }
+  .tl:hover { background: rgba(34,62,88,.78); }
+  .tl.on { background: linear-gradient(135deg, rgba(31,107,255,.6), rgba(63,164,255,.32)); border-color: #3fa4ff; }
+  .tl.on .tv { color: #fff; }
+  #bar b.a { color: #7cc2ff; } #bar .bi:hover { color: #7cc2ff; }
+  #pBrake { background: rgba(6,10,16,.88); border-color: rgba(255,255,255,.14); }
+  #fuelBar { border-left: 4px solid #3fa4ff; }
+  .fd-tag { background: #3fa4ff; color: #fff; }
+  .fd-units button.on { background: linear-gradient(135deg, #1f6bff, #3fa4ff); color: #fff; }
+  .fd-pre button { background: rgba(24,44,64,.62); border-color: rgba(255,255,255,.09); } .fd-pre button:hover { background: rgba(34,62,88,.78); }
+  #fdR::-webkit-slider-thumb { background: #7cc2ff; } #fdR::-moz-range-thumb { background: #7cc2ff; }
+  #touch .tb { background: rgba(24,44,64,.62); border-color: rgba(255,255,255,.16); }
+  #touch .tb.on { background: rgba(31,107,255,.6); border-color: #3fa4ff; }

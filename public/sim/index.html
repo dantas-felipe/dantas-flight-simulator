@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1020" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="description" content="AeroExplore 3D — simulador de voo em mundo aberto feito com Three.js e modelos gerados no Blender." />
+<title>AeroExplore 3D — OpenSky Flight</title>
+<link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/toque.css" />
+<link rel="stylesheet" href="css/menus-laterais.css" />
+<link rel="stylesheet" href="css/abastecimento.css" />
+<link rel="stylesheet" href="css/embarque-carga.css" />
+<link rel="stylesheet" href="css/menu-inicial.css" />
+<link rel="stylesheet" href="css/selecao-aeronave.css" />
+<link rel="stylesheet" href="css/tema-hud.css" />
+<link rel="stylesheet" href="css/botoes-de-valor.css" />
+<link rel="stylesheet" href="css/piloto-automatico.css" />
+<link rel="stylesheet" href="css/pinturas.css" />
+<link rel="stylesheet" href="css/atc.css" />
+<style>
+.hm-plane3d{position:relative;width:100%;height:100%;min-height:260px}
+.hm-plane3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+/* esconde qualquer outro avião (ex.: o do menu-aviao-3d.js) na tela inicial; só o GLB do #hmPlane3d fica */
+#start .hm-hero > *:not(#hmPlane3d){display:none !important}
+#start canvas:not(#hmPlane3d canvas){display:none !important}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js" crossorigin>
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js" crossorigin>
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<script src="js/boot/asset-urls.js"></script>
+<script>
+// >>> AJUSTE AQUI o caminho do seu .glb (se souber o certo, deixe só ele na lista) <<<
+window.__GLB_CANDIDATES = [window.DFS_ASSETS.cessna172];
+// baixa o GLB já no início da página, em paralelo com o Three.js e o resto do jogo
+window.__cessnaGLB = Promise.any(window.__GLB_CANDIDATES.map(function(u){
+  return fetch(u, {priority:'high'}).then(function(r){
+    if(!r.ok) throw new Error(u);
+    return r.arrayBuffer().then(function(buf){ return {buf:buf, url:u}; });
+  });
+})).catch(function(){ return null; });
+</script>
+</head>
+<body>
+<canvas id="scene" tabindex="0"></canvas>
+<div id="cloudfx"></div>
+
+<div id="hud">
+  <div id="touch"></div>
+  <div id="info" class="glass"></div>
+  <canvas id="compass"></canvas>
+  <div id="tr" class="glass"></div>
+  <div id="warn"></div>
+  <div id="toast" class="glass"></div>
+  <div id="msg" class="glass"><div class="big"></div><div class="sub"></div><div class="sub2"></div></div>
+  <div id="center"></div>
+  <div id="cross"></div>
+  <canvas id="instruments"></canvas>
+  <div id="pBrake" title="Freio de estacionamento (B)"><b>P</b><small>BRAKE</small></div>
+  <div id="fuelBar"><div id="fbT"></div><div class="fbk"><i id="fbF"></i></div></div>
+  <div id="minimapWrap"><canvas id="minimap"></canvas><div id="mapLabel"></div></div>
+</div>
+
+<div id="start" class="overlay hm">
+  <div class="hm-wrap">
+    <div class="hm-bg"></div>
+    <div class="hm-head">
+      <div class="hm-logo"><img src="assets/logo.webp" alt="DFS — Dantas Flight Simulator" draggable="false"></div>
+      <div class="hm-pilot">
+        <div class="hm-pl">
+          <div class="hm-pt"><i class="hm-dot"></i><label class="hm-nm" title="Toque para digitar seu nome"><input id="hmNameIn" class="hm-name" type="text" value="Cmdt. Filipe" maxlength="18" placeholder="Seu nome" spellcheck="false" autocomplete="off" autocapitalize="words" aria-label="Nome do piloto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/></svg></label><span class="hm-level" id="hmLevel">NVL 1</span></div>
+          <div class="hm-xp"><i id="hmBar"></i></div>
+          <em id="hmNext" hidden>0,0 / 0,1 h</em>
+        </div>
+        <div class="hm-sep"></div>
+        <div class="hm-hours">
+          <div class="hm-clk"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div>
+          <div><b id="hmHours">0,0h</b><small>DE VOO</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="hm-main">
+      <div class="hm-left">
+        <div class="hm-chip"><svg viewBox="0 0 24 24"><path d="M7 18.5h10a3.8 3.8 0 0 0 .6-7.55A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5z"/></svg><span id="hmWx">Obtendo clima…</span></div>
+        <button id="startBtn" class="hm-card hm-free" disabled>
+          <span class="hm-ic"><svg viewBox="0 0 24 24"><path d="M2.5 19.5h19"/><path d="M4 12.8l2.2.6 3.5-1.5L7 6.2l1.7-.6 6 4.6 4.1-1.6c1-.4 2 .3 2.1 1.2.1.8-.5 1.5-1.3 1.8l-12 4.5z"/></svg></span>
+          <span class="hm-tx"><span class="hm-t">Iniciar Voo</span><span class="hm-s" id="loadText">Carregando…</span></span>
+          <svg class="hm-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+          <span class="hm-bar"><span id="loadBar"></span></span>
+        </button>
+        <div class="hm-card hm-multi" aria-disabled="true">
+          <span class="hm-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2"/><path d="M12 12l5.2-5.2"/></svg></span>
+          <span class="hm-tx"><span class="hm-t">Multiplayer</span><span class="hm-s">Espaço aéreo compartilhado</span></span>
+          <span class="hm-soon">Em breve</span>
+        </div>
+      </div>
+      <div class="hm-hero">
+        <div id="hmPlane3d" class="hm-plane3d" aria-label="Cessna 172"><canvas></canvas></div>
+      </div>
+    </div>
+    <div class="hm-foot">
+      <div class="hm-btns">
+        <button id="settingsBtn" class="hm-ib" type="button" aria-label="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.4 2.4 2.7-.6.9 2.6 2.6.9-.6 2.7 2.4 1.4-2.4 1.4.6 2.7-2.6.9-.9 2.6-2.7-.6L12 21.2l-1.4-2.4-2.7.6-.9-2.6-2.6-.9.6-2.7L2.6 12l2.4-1.4-.6-2.7 2.6-.9.9-2.6 2.7.6z"/></svg>Configurações</button>
+        <button id="hmHelp" class="hm-ib" type="button" aria-label="Ajuda"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 0 1 5.3 1.1c0 1.9-2.6 2.3-2.6 4"/><path d="M12 17.6v.2"/></svg>Ajuda</button>
+      </div>
+      
+    </div>
+  </div>
+</div>
+
+<!-- seleção de aeronave e aeroporto (aparece sobre a cena 3D ao tocar em VOO LIVRE) -->
+<div id="sel" class="hidden">
+  <div class="sel-top">
+    <button id="selBack" class="sel-back" type="button" aria-label="Voltar">‹</button>
+    <div id="selTitle" class="sel-title">AERONAVE</div>
+    <div class="sel-tabs">
+      <button class="sel-tab on" type="button" data-step="0"><b>1</b>AERONAVE</button>
+      <button class="sel-tab" type="button" data-step="1"><b>2</b>AEROPORTO</button>
+    </div>
+  </div>
+  <div id="selTR" class="sel-tr hidden"><div class="lvrow"><button id="selPaintBtn" class="lvb" type="button">PINTURAS</button><button id="selRegBtn" class="lvb" type="button">EDITAR MATRÍCULA</button></div><div id="selLiv" class="sel-liv hidden"></div></div>
+  <div class="sel-bottom">
+    <div id="selCards" class="sel-cards"></div>
+    <button id="selGo" class="sel-go" type="button">SEGUIR→</button>
+  </div>
+</div>
+
+<div id="settings" class="overlay dim hidden">
+  <div class="card glass" style="width:min(460px,100%)">
+    <h2 style="margin-top:0">Configurações</h2>
+    <div class="qrow" style="display:none">Aeroporto inicial: <select id="apSel"></select></div>
+    <div class="qrow">Qualidade gráfica: <button class="qb" data-q="low">Baixa</button><button class="qb" data-q="med">Média</button><button class="qb" data-q="high">Alta</button></div>
+    <button id="settingsClose" class="hm-close" type="button">Fechar</button>
+  </div>
+</div>
+
+<div id="help" class="overlay dim hidden">
+  <div class="card glass" style="width:min(600px,100%)">
+    <h2 style="margin-top:0">Controles</h2>
+    <div class="keys" id="keysHelp"></div>
+    <p class="note">Pressione <kbd>H</kbd> para fechar a ajuda.</p>
+  </div>
+</div>
+<div id="fuelDlg" class="overlay dim hidden"><div class="fd">
+  <div class="fd-h"><div><div class="fd-t">ABASTECIMENTO</div><div class="fd-s">Caminhão conectado · escolha o total</div></div><span class="fd-tag">AVGAS 100LL</span><button id="fdX" type="button">×</button></div>
+  <div class="fd-l">TOTAL APÓS ABASTECER</div>
+  <div class="fd-row"><div class="fd-n"><b id="fdTot">0</b><span id="fdU">kg</span></div><div class="fd-units"><button type="button" data-u="kg" class="on">kg</button><button type="button" data-u="gal">gal</button><button type="button" data-u="L">L</button></div></div>
+  <input id="fdR" type="range" min="0" max="1000" step="1" value="1000">
+  <div class="fd-sc"><span>VAZIO</span><span>1/4</span><span>1/2</span><span>3/4</span><span>CHEIO</span></div>
+  <div class="fd-leg"><i class="b"></i>A bordo<i class="y" id="fdLegI"></i><span id="fdLegT">Vai entrar</span></div>
+  <div class="fd-pre"><button type="button" data-p="-5">-5</button><button type="button" data-p="+5">+5</button><button type="button" data-p="0.5">1/2</button><button type="button" data-p="0.75">3/4</button><button type="button" data-p="1">CHEIO</button><button type="button" data-p="cur">ATUAL</button></div>
+  <div class="fd-st"><div>A BORDO<b id="fdBord">-</b></div><div><span id="fdAddL">ADICIONAR</span><b class="y" id="fdAdd">-</b></div><div>CAPACIDADE<b id="fdCap">-</b></div><div>TEMPO<b id="fdTime">-</b></div><div>AUTONOMIA<b class="y" id="fdAut">-</b></div></div>
+  <div id="fdHint" class="fd-s" style="margin-top:12px">Arraste a barra ou use os atalhos para escolher o total de combustível.</div>
+  <div class="fd-act"><button type="button" id="fdC">CANCELAR</button><button type="button" id="fdGo">ABASTECER →</button></div>
+</div></div>
+<div id="pause" class="overlay dim hidden">
+  <div class="card glass" style="width:min(460px,100%);text-align:center">
+    <h1>Pausado</h1>
+    <div class="tag">Pressione <kbd>P</kbd> ou <kbd>Esc</kbd> para continuar</div>
+    <h2>Ajustes</h2>
+    <div class="qrow" style="justify-content:center">Gráficos: <button class="qb" data-q="low">Baixa</button><button class="qb" data-q="med">Média</button><button class="qb" data-q="high">Alta</button></div>
+    <button id="resumeBtn" class="btn">Continuar</button>
+  </div>
+</div>
+<div id="crash" class="overlay hidden">
+  <div class="card glass" style="width:min(540px,100%);text-align:center">
+    <div class="big">VOCÊ CAIU!</div>
+    <div id="crashReason"></div>
+    <button id="retryBtn" class="btn">Reiniciar no último aeródromo (R)</button>
+  </div>
+</div>
+<div id="loadErr" class="overlay dim hidden">
+  <div class="card glass" style="width:min(560px,100%);text-align:center">
+    <h2 style="margin-top:0">Não foi possível carregar o jogo</h2>
+    <p class="note" id="loadErrText" style="font-size:15px">Verifique sua conexão com a internet (o Three.js vem do CDN unpkg.com) e recarregue a página.
+    Se abriu o arquivo direto do disco, use um servidor local ou o link do GitHub Pages.</p>
+  </div>
+</div>
+
+<!-- Aviso se o jogo não carregar em 20 s -->
+<script src="js/boot/aviso-falha-carregamento.js"></script>
+
+<!-- Dados e utilitários (assets/) -->
+<script src="./assets/brasil.js"></script>
+<script src="./assets/tiles.js"></script>
+<script src="js/menu/nome-piloto-e-clima.js"></script>
+<script src="./assets/weather.js"></script>
+<script src="./assets/places.js"></script>
+
+<!-- Dados das pinturas (precisa vir ANTES do jogo) -->
+<script src="js/aviao/pinturas-dados.js"></script>
+
+<!-- JOGO: Three.js (module) + arquivos em js/ na ORDEM ABAIXO (a ordem importa: cada arquivo usa o que os anteriores definem).
+     Todos usam "defer", então executam em sequência depois que a página carrega. -->
+<script type="module" src="js/three-globals.js"></script>
+<!-- Cessna 172 (GLB) na tela inicial -->
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const host = document.getElementById('hmPlane3d');
+const canvas = host.querySelector('canvas');
+const startEl = document.getElementById('start');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 2, 0.1, 1000);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x556070, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4,6,5); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x7cc8ff, 1.0); rim.position.set(-5,2,-4); scene.add(rim);
+
+const pivot = new THREE.Group(); scene.add(pivot);
+
+function fit(){
+  const w = host.clientWidth || 600, h = host.clientHeight || 300;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(fit).observe(host); fit();
+
+function frame(obj){
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const c = box.getCenter(new THREE.Vector3());
+  obj.position.sub(c);                         // centraliza no pivô
+  const r = Math.max(size.x, size.y, size.z) * 0.5;
+  const d = r / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.25;
+  camera.position.set(d*0.55, d*0.22, d*0.85);
+  camera.lookAt(0, 0, 0);
+}
+
+const loader = new GLTFLoader();
+
+// lê o cabeçalho do GLB para saber se precisa de decodificador (só baixa se precisar)
+function usedExt(buf){
+  try{
+    const dv = new DataView(buf), len = dv.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, len)));
+    return json.extensionsUsed || [];
+  }catch(e){ return []; }
+}
+
+host.style.opacity = '0';
+host.style.transition = 'opacity .45s ease';
+
+(async () => {
+  const res = await window.__cessnaGLB;
+  if (!res){
+    console.warn('[menu] GLB do Cessna não encontrado. Ajuste __GLB_CANDIDATES no <head> do index.html.');
+    return;
+  }
+  const ext = usedExt(res.buf);
+  if (ext.includes('KHR_draco_mesh_compression')){
+    const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+    const d = new DRACOLoader();
+    d.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/gltf/');
+    loader.setDRACOLoader(d);
+  }
+  if (ext.includes('EXT_meshopt_compression')){
+    const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  const base = res.url.slice(0, res.url.lastIndexOf('/') + 1);
+  loader.parse(res.buf, base, gltf => {
+    const model = gltf.scene;
+    pivot.add(model); frame(model);
+    window.__menuCessna = model;               // útil p/ aplicar pintura depois
+    renderer.render(scene, camera);            // 1º quadro imediato
+    host.style.opacity = '1';                  // aparece com fade
+    console.info('[menu] Cessna carregado:', res.url);
+  }, err => console.warn('[menu] erro ao ler o GLB', err));
+})();
+
+let t0 = performance.now();
+(function loop(now){
+  requestAnimationFrame(loop);
+  if (!startEl || startEl.classList.contains('hidden') || startEl.offsetParent === null) return;
+  const dt = (now - t0) / 1000; t0 = now;
+  pivot.rotation.y += dt * 0.35;               // giro lento
+  pivot.position.y = Math.sin(now/1400) * 0.02; // leve flutuação
+  renderer.render(scene, camera);
+})(performance.now());
+</script>
+
+<script defer src="js/menu/menu-aviao-3d.js"></script>
+<script defer src="js/nucleo/utilitarios.js"></script>
+<script defer src="js/nucleo/carregamento-assets.js"></script>
+<script defer src="js/nucleo/renderizador-cena-ceu.js"></script>
+<script defer src="js/mundo/estado-do-mundo.js"></script>
+<script defer src="js/mundo/terreno-lod.js"></script>
+<script defer src="js/mundo/agua.js"></script>
+<script defer src="js/mundo/aerodromos.js"></script>
+<script defer src="js/mundo/arvores-casas.js"></script>
+<script defer src="js/nucleo/qualidade-grafica.js"></script>
+<script defer src="js/mundo/cidades-rodovias.js"></script>
+<script defer src="js/mundo/cidades-luzes-rotulos.js"></script>
+<script defer src="js/clima/meteorologia.js"></script>
+<script defer src="js/clima/atmosfera.js"></script>
+<script defer src="js/clima/nuvens.js"></script>
+<script defer src="js/camera/cameras.js"></script>
+<script defer src="js/mundo/aeroportos.js"></script>
+<script defer src="js/aviao/cessna172.js"></script>
+<script defer src="js/aviao/pinturas.js"></script>
+<script defer src="js/aviao/meridian.js"></script>
+<script defer src="js/aviao/seguranca-fisica.js"></script>
+<script defer src="js/aviao/modelo-de-voo.js"></script>
+<script defer src="js/aviao/peso-balanceamento.js"></script>
+<script defer src="js/aviao/motor.js"></script>
+<script defer src="js/aviao/frota.js"></script>
+<script defer src="js/aviao/avionica-sensores.js"></script>
+<script defer src="js/aviao/flight-test-bench.js"></script>
+<script defer src="js/efeitos/efeitos.js"></script>
+<script defer src="js/audio/audio.js"></script>
+<script defer src="js/controles/entrada.js"></script>
+<script defer src="js/navegacao.js"></script>
+<script defer src="js/interface/instrumentos.js"></script>
+<script defer src="js/mundo/ciclo-dia-noite.js"></script>
+<script defer src="js/mundo/ceu-astronomico.js"></script>
+<script defer src="js/principal/loop-principal.js"></script>
+<script defer src="js/interface/abastecimento.js"></script>
+<script defer src="js/interface/embarque-carga.js"></script>
+<script defer src="js/principal/inicializacao.js"></script>
+<script defer src="js/piloto-automatico/piloto-automatico.js"></script>
+<script defer src="js/piloto-automatico/destino-e-aproximacao.js"></script>
+<script defer src="js/piloto-automatico/comandos-e-controle.js"></script>
+<script defer src="js/principal/ligacoes-ui.js"></script>
+<script defer src="js/principal/ponte-brasil-e-salto.js"></script>
+<script defer src="js/principal/iniciar.js"></script>
+<script defer src="js/aviao/partida-manual.js"></script>
+<script defer src="js/aviao/luzes-aviao.js"></script>
+<script defer src="js/progressao/pontuacao.js"></script>
+
+<!-- Interface extra (toque, menus laterais, tela cheia / service worker) -->
+<script src="js/controles/toque.js"></script>
+<script src="js/interface/menus-laterais.js"></script>
+<script src="js/boot/tela-cheia-e-sw.js"></script>
+
+<!-- DFS ATC RADIO — módulos independentes -->
+<script defer src="js/atc/atc-config.js"></script>
+<script defer src="js/atc/atc-voice.js"></script>
+<script defer src="js/atc/atc-world.js"></script>
+<script defer src="js/atc/atc-engine.js"></script>
+<script defer src="js/atc/atc-online.js"></script>
+<script defer src="js/atc/atc-ui.js"></script>
+<script defer src="js/trafego/trafego-ia.js"></script>
+</body>
+</html>

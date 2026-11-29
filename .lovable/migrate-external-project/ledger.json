@@ -1,0 +1,93 @@
+[
+  {
+    "capability": "code: static Three.js flight simulator (index.html, css/, js/, assets/)",
+    "source": "archive",
+    "outcome": "migrate as-is under public/sim, shown full-screen at /",
+    "status": "verified",
+    "next_action": "Browser check: menu, aircraft selection, flight plan and cockpit all load at /"
+  },
+  {
+    "capability": "large aircraft models (cessna172.glb 26 MB, meridian.glb 22 MB)",
+    "source": "archive assets/aircraft",
+    "outcome": "hosted on Lovable CDN (over hosting per-file size limit), URLs in js/boot/asset-urls.js",
+    "status": "verified",
+    "next_action": "Cessna loads in menu and flight; Meridian URL returns the full file, not flown in the check"
+  },
+  {
+    "capability": "schema / records",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "auth identities / authorization",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "player progress (name, hours, aircraft, airport, liveries, score)",
+    "source": "browser localStorage",
+    "outcome": "preserved unchanged (per-browser; does not carry over from the old site address)",
+    "status": "pending",
+    "next_action": "code unchanged; persistence across reloads not exercised"
+  },
+  {
+    "capability": "external providers: unpkg (Three.js 0.160), Open-Meteo, Overpass, OurAirports, AWS Terrarium tiles, EOX Sentinel-2 tiles",
+    "source": "browser fetches",
+    "outcome": "preserved unchanged, no keys",
+    "status": "pending",
+    "next_action": "Three.js, Open-Meteo, OurAirports and map tiles loaded; Overpass returned 502 and airplanes.live refused the test address during the check — recheck on the published address"
+  },
+  {
+    "capability": "optional online ATC / TTS endpoints",
+    "source": "js/atc/atc-config.js (empty)",
+    "outcome": "preserved empty; local ATC only",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "installable app (manifest.json, sw.js, icon-192.png)",
+    "source": "referenced by index.html but missing from archive",
+    "outcome": "references removed; cannot be migrated",
+    "status": "blocked",
+    "next_action": "user supplies the three files if install/offline is wanted"
+  },
+  {
+    "capability": "unused files (antigo.html, assets/aircraft.glb, assets/terrain_real/*)",
+    "source": "archive, not referenced by the game",
+    "outcome": "left out",
+    "status": "accepted",
+    "next_action": ""
+  },
+  {
+    "capability": "secrets",
+    "source": "none",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "public endpoints / webhooks / schedules",
+    "source": "none",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "defects present in the source archive",
+    "source": "js/interface/instrumentos.js:350 (av undefined in Cessna cockpit gauges), js/mundo/arvores-casas.js:145 (cloud shader number 55000.00000000001.0), assets/lua.jpg missing",
+    "outcome": "left unchanged pending user decision",
+    "status": "pending",
+    "next_action": "user decides whether to fix"
+  },
+  {
+    "capability": "cutover",
+    "source": "previous host (GitHub Pages or similar)",
+    "outcome": "publish and point visitors to the new address",
+    "status": "pending",
+    "next_action": "user publishes"
+  }
+]

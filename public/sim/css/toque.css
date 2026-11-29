@@ -1,0 +1,38 @@
+/* Controles de toque (celular/tablet) */
+  html, body { touch-action: none; overscroll-behavior: none; }
+  #scene { touch-action: none; }
+  #touch { display: none; position: absolute; inset: 0; pointer-events: none; touch-action: none; }
+  .is-touch #touch { display: block; }
+  .is-touch #tr { display: none !important; }
+  .is-touch #minimapWrap { top: 8px; right: calc(8px + env(safe-area-inset-right)); transform-origin: 100% 0; transform: scale(calc(var(--s) * 0.8)); }
+  .is-touch #instruments { bottom: 52px; }
+  #touch .tb { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; text-align: center;
+    background: rgba(9,14,22,.62); border: 1px solid rgba(255,255,255,.28); color: #e9f2ff; border-radius: 12px; font: 700 12px/1.1 "Segoe UI", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  #touch .tb.on { background: rgba(255,207,74,.42); border-color: #ffcf4a; }
+  #tStick { right: calc(84px + env(safe-area-inset-right)); bottom: calc(50px + env(safe-area-inset-bottom)); width: 136px; height: 136px; border-radius: 50% !important; }
+  #tThr { left: calc(14px + env(safe-area-inset-left)); bottom: calc(50px + env(safe-area-inset-bottom)); width: 58px; height: 150px; align-items: flex-end !important; overflow: hidden; }
+  #tThrFill { width: 100%; height: 0; background: linear-gradient(0deg, #2fcf6a, #ffcf4a 65%, #ff7b3a); opacity: .85; pointer-events: none; }
+  #tThrLbl { position: absolute; top: 6px; left: 0; right: 0; pointer-events: none; font-size: 11px; }
+  #tRot { display: none; position: absolute; top: 4px; left: 50%; transform: translateX(-50%); padding: 4px 12px; font-size: 12px; background: rgba(255,90,78,.85); border-radius: 8px; white-space: nowrap; }
+  @media (orientation: portrait) { .is-touch #tRot { display: block; } }
+
+  /* ===== Pedais (leme + freio) em um módulo único ===== */
+  #tPed { position: absolute; left: calc(82px + env(safe-area-inset-left)); bottom: calc(50px + env(safe-area-inset-bottom)); display: flex; gap: 4px; padding: 4px; border-radius: 16px; pointer-events: auto; touch-action: none;
+    background: rgba(6,10,16,.88); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 6px 18px rgba(0,0,0,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #tPed .tp { width: 54px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; color: #e9f2ff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    background: rgba(24,44,64,.62); border: 1px solid rgba(255,255,255,.09); font: italic 800 8.5px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .06em; transition: transform .08s, background .12s, border-color .12s, box-shadow .12s; }
+  #tPed .tp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  #tPed .tp span { pointer-events: none; }
+  #tPed .tp.on { background: linear-gradient(135deg, rgba(31,107,255,.6), rgba(63,164,255,.32)); border-color: #3fa4ff; color: #fff; transform: scale(.96); }
+  #tPed .tp.brk { width: 62px; background: rgba(60,18,22,.55); border-color: rgba(255,90,78,.35); color: #ffb3ac; }
+  #tPed .tp.brk.on { background: rgba(120,24,30,.85); border-color: #ff5a4e; color: #fff; box-shadow: 0 0 14px 2px rgba(255,59,48,.55); }
+
+  /* ===== Yoke no lugar do joystick ===== */
+  #touch #tStick { background: radial-gradient(circle at 50% 50%, rgba(63,164,255,.12), rgba(6,10,16,.6) 70%); border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 0 0 9px rgba(255,255,255,.02), 0 6px 18px rgba(0,0,0,.35); }
+  #touch #tStick.on { background: radial-gradient(circle at 50% 50%, rgba(63,164,255,.22), rgba(6,10,16,.6) 70%); border-color: #3fa4ff; }
+  #tStick::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; border: 1px dashed rgba(124,194,255,.28); pointer-events: none; }
+  #tKnob { width: 116px; height: 83px; transform-origin: 50% 62%; background: none; border: 0; border-radius: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 4px 5px rgba(0,0,0,.55)); }
+  #tKnob .yk { width: 100%; height: 100%; display: block; overflow: visible; }
+  #tKnob .yk-pa46, #hud[data-ac="pa46"] #tKnob .yk-c172 { display: none; }
+  #hud[data-ac="pa46"] #tKnob .yk-pa46 { display: block; }

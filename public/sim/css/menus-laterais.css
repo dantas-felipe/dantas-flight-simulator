@@ -1,0 +1,55 @@
+/* Menus laterais, barra inferior e freio */
+  /* ===== Menus laterais, barra inferior e freio (estilo simulador, cores do DFS) ===== */
+  .rail { position: absolute; display: flex; flex-direction: column; pointer-events: auto; background: rgba(14,20,36,.9); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .ri { width: 64px; min-height: 56px; padding: 6px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #dbe6f5; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .05em; text-transform: uppercase;
+    border-left: 3px solid transparent; border-bottom: 1px solid rgba(255,255,255,.08); cursor: pointer; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .ri:last-child { border-bottom: 0; } .ri svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ri small { font-size: 10px; font-weight: 800; color: var(--accent); } .ri:hover { background: rgba(255,255,255,.06); } .ri.on { background: rgba(63,164,255,.18); border-left-color: #3fa4ff; color: #fff; }
+  #railL { left: calc(12px + env(safe-area-inset-left)); top: 130px; } #railR { right: calc(12px + env(safe-area-inset-right)); top: calc(56px + 210px * var(--s)); }
+  .dp { position: absolute; display: none; pointer-events: auto; z-index: 5; padding: 10px 12px 12px; background: rgba(14,20,36,.95); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.45); backdrop-filter: blur(8px); overflow: auto; }
+  .dp.open { display: block; } .dp.L { left: calc(88px + env(safe-area-inset-left)); top: 130px; } .dp.R { right: calc(88px + env(safe-area-inset-right)); top: calc(56px + 210px * var(--s)); max-height: calc(100% - 130px - 210px * var(--s)); }
+  .dt { font-size: 11px; font-weight: 700; letter-spacing: .1em; color: #8091a8; text-transform: uppercase; margin: 0 2px 8px; }
+  .dg { display: grid; gap: 8px; }
+  .tl { min-height: 54px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+    color: #e9f2ff; cursor: pointer; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .tl b { font-size: 12.5px; font-weight: 800; line-height: 1.1; } .tl .tv { font-style: normal; font-size: 10.5px; font-weight: 600; color: #7f8ea4; letter-spacing: .04em; }
+  .tl[data-only] { display: none; } #hud[data-ac="pa46"] .tl[data-only="pa46"] { display: flex; }
+  .tl:hover { background: rgba(255,255,255,.1); } .tl:active { transform: scale(.97); } .tl.inf { cursor: default; } .tl.on { background: rgba(63,164,255,.22); border-color: #3fa4ff; } .tl.on .tv { color: var(--accent); }
+  #bar { position: absolute; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px;
+    pointer-events: auto; background: rgba(14,20,36,.9); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: #7f8ea4; white-space: nowrap; overflow: hidden; backdrop-filter: blur(6px); }
+  #bar b { margin-left: 5px; font-size: 14px; letter-spacing: 0; color: #e9f2ff; font-variant-numeric: tabular-nums; } #bar u { text-decoration: none; margin-left: 3px; } #bar b.a { color: var(--accent); }
+  #bar .bi { width: 24px; height: 24px; color: #dbe6f5; cursor: pointer; touch-action: none; display: flex; align-items: center; } #bar .bi svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 760px) { #bar .opt { display: none; } }
+  #pBrake { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(62px + env(safe-area-inset-bottom)); width: 64px; height: 64px; border-radius: 50%; pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(14,20,36,.9); border: 3px solid rgba(255,255,255,.16); color: rgba(233,242,255,.55); cursor: pointer; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent; transition: background .15s, border-color .15s, box-shadow .15s, color .15s; }
+  #pBrake b { font-size: 24px; line-height: 1; font-weight: 800; } #pBrake small { margin-top: 2px; font-size: 8.5px; letter-spacing: .12em; font-weight: 800; color: #7f8ea4; }
+  #pBrake.on { border-color: #ff5a4e; color: #fff; background: rgba(60,18,22,.92); box-shadow: 0 0 16px 3px rgba(255,59,48,.6); } #pBrake.on small { color: #ff8a80; } #pBrake:active { transform: scale(.95); }
+  #fuelBar { position: absolute; top: 14px; right: calc(24px + 210px * var(--s)); width: 340px; padding: 10px 14px; display: none; background: rgba(14,20,36,.92); border: 1px solid rgba(255,255,255,.1); border-left: 4px solid #3fa4ff; border-radius: 12px; }
+  #fbT { font-size: 14px; font-weight: 700; } .fbk { height: 5px; margin-top: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; } .fbk i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #1f6bff, #7cc2ff); }
+  .is-touch #railL { left: calc(82px + env(safe-area-inset-left)); top: auto; bottom: calc(104px + env(safe-area-inset-bottom)); } .is-touch #railR { top: calc(14px + 170px * var(--s)); }
+  .is-touch .dp.L { left: calc(154px + env(safe-area-inset-left)); top: auto; bottom: calc(104px + env(safe-area-inset-bottom)); max-height: 70%; } .is-touch .dp.R { top: 8px; max-height: calc(100% - 60px); } .is-touch #dp_sys .dg { grid-template-columns: repeat(4, minmax(78px, 1fr)) !important; } .is-touch .tl { min-height: 46px; } .is-touch .ri { min-height: 40px; padding: 3px 0; }
+  .is-touch #bar { height: 34px; bottom: calc(6px + env(safe-area-inset-bottom)); } .is-touch #pBrake { bottom: calc(50px + env(safe-area-inset-bottom)); width: 58px; height: 58px; } .is-touch #fuelBar { top: 8px; right: calc(24px + 170px * var(--s)); width: 260px; }
+
+  /* ===== Janelas extras: câmera (ícone da barra) e menu (sanduíche) ===== */
+  .dp.B { right: calc(12px + env(safe-area-inset-right)); bottom: calc(138px + env(safe-area-inset-bottom)); max-width: calc(100% - 24px); }
+  .is-touch .dp.B { bottom: calc(116px + env(safe-area-inset-bottom)); }
+  .dp.M { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100% - 32px)); max-height: calc(100% - 32px); z-index: 8; padding: 12px 14px 14px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 14px 40px rgba(0,0,0,.55); }
+  .dp.M .dg { gap: 10px; } .dp.M .tl { min-height: 62px; } .is-touch .dp.M .tl { min-height: 52px; }
+  .dx { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-style: normal; font-size: 14px; color: #dbe6f5; background: rgba(255,255,255,.08); cursor: pointer; touch-action: none; }
+  .dx:hover { background: rgba(255,255,255,.16); }
+  #bar .bi.on { color: #7cc2ff; }
+
+  /* ===== Speed brake (botão direto da lateral, abaixo de FLAPS): apagado se a aeronave não tem; azul quando estendido ===== */
+  .ri.act { background: rgba(63,164,255,.18); border-left-color: #3fa4ff; color: #fff; }
+  .ri.off { opacity: .35; } .ri.off small { color: #7f8ea4; }
+  /* com 5 itens a lateral direita precisa caber em telas baixas (celular deitado) */
+  @media (max-height: 430px) { #railR .ri { min-height: 34px; padding: 2px 0; gap: 1px; } #railR .ri svg { width: 17px; height: 17px; } }
+
+  /* ===== Lateral direita nunca fica em cima do botão P (freio): sobe só o necessário =====
+     o topo continua o de antes, mas é limitado para a lateral (5 itens) terminar acima do botão */
+  #railR { top: min(calc(56px + 210px * var(--s)), calc(100% - 430px - env(safe-area-inset-bottom))); }
+  .is-touch #railR { top: min(calc(14px + 170px * var(--s)), calc(100% - 330px - env(safe-area-inset-bottom))); }
+  @media (max-height: 430px) {
+    #railR { top: min(calc(56px + 210px * var(--s)), calc(100% - 320px - env(safe-area-inset-bottom))); }
+    .is-touch #railR { top: min(calc(14px + 170px * var(--s)), calc(100% - 300px - env(safe-area-inset-bottom))); }
+  }

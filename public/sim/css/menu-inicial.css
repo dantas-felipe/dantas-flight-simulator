@@ -1,0 +1,118 @@
+/* Tela inicial (AeroHorizon) */
+  /* ===== Tela inicial — estilo "AeroHorizon" (painel escuro, grade, avião em destaque) ===== */
+  #start.hm { --ac: #2ab0ff; --ac2: #1b8fe6; --ac3: #7cc8ff; --amber: #ffc24a; --mono: ui-monospace, "JetBrains Mono", "SF Mono", Consolas, Menlo, monospace;
+    padding: 0; align-items: stretch; justify-content: stretch; background: #060b16; color: #fff;
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  .hm-wrap { container-type: size; --u: min(1cqh, .5cqw); position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+    padding: calc(max(12px, 4.8 * var(--u)) + env(safe-area-inset-top)) calc(max(14px, 4.8 * var(--u)) + env(safe-area-inset-right)) calc(max(12px, 4.8 * var(--u)) + env(safe-area-inset-bottom)) calc(max(14px, 4.8 * var(--u)) + env(safe-area-inset-left)); }
+  .hm-wrap > *:not(.hm-bg) { position: relative; z-index: 1; }
+  /* fundo: degradê azul-marinho, grade técnica, brilho atrás do avião e linha do horizonte */
+  .hm-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 34% 26% at 68% 63%, rgba(196,150,60,.16), transparent 70%),
+      radial-gradient(ellipse 46% 56% at 66% 44%, rgba(58,118,206,.24), transparent 72%),
+      radial-gradient(ellipse 120% 40% at 50% 104%, rgba(4,8,16,.95), transparent 70%),
+      linear-gradient(180deg, #070d1c 0%, #0a1527 58%, #060b15 100%); }
+  .hm-bg::before { content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(120,170,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(120,170,255,.07) 1px, transparent 1px);
+    background-size: calc(11 * var(--u)) calc(11 * var(--u)); background-position: center top;
+    -webkit-mask-image: radial-gradient(ellipse 70% 70% at 56% 38%, #000 25%, transparent 85%); mask-image: radial-gradient(ellipse 70% 70% at 56% 38%, #000 25%, transparent 85%); }
+  .hm-bg::after { content: ""; position: absolute; left: 0; right: 0; top: 77%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(90,170,255,.45) 28%, rgba(110,180,255,.6) 62%, transparent);
+    box-shadow: 0 0 18px rgba(80,160,255,.25); }
+  /* topo */
+  .hm-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .hm-logo { display: flex; align-items: center; gap: calc(2.6 * var(--u)); min-width: 0; }
+  .hm-logo-ic { flex: none; width: max(34px, calc(9 * var(--u))); height: max(34px, calc(9 * var(--u))); display: grid; place-items: center; border-radius: 12px;
+    background: rgba(30,60,100,.38); border: 1px solid rgba(110,170,255,.28); }
+  .hm-logo-ic svg { width: 56%; height: 56%; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-logo-t { line-height: 1.15; min-width: 0; }
+  .hm-logo-t b { display: flex; align-items: center; gap: .5em; font-size: max(14px, calc(3.6 * var(--u))); font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
+  .hm-logo-t b i { font-style: normal; color: var(--ac); }
+  .hm-logo-t b u { text-decoration: none; font: 700 max(8px, calc(1.9 * var(--u))) var(--mono); letter-spacing: .08em; color: var(--ac3); padding: .2em .55em; border-radius: 5px; background: rgba(40,110,200,.28); border: 1px solid rgba(90,170,255,.35); }
+  .hm-logo-t > span { display: block; margin-top: .25em; font-size: max(8px, calc(2.2 * var(--u))); font-weight: 600; letter-spacing: .2em; color: #8fa3c0; text-transform: uppercase; white-space: nowrap; }
+
+  .hm-logo img { display: block; height: max(70px, calc(24 * var(--u))); width: auto; max-width: 40cqw; object-fit: contain; filter: drop-shadow(0 6px 20px rgba(30,120,255,.35)); -webkit-user-drag: none; }
+  .hm-nm { display: flex; align-items: center; gap: .5em; min-width: 0; cursor: text; }
+  .hm-nm svg { flex: none; width: max(11px, calc(2.3 * var(--u))); height: max(11px, calc(2.3 * var(--u))); fill: none; stroke: #7e92b0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke .15s; }
+  input.hm-name { pointer-events: auto; font: inherit; font-size: max(12px, calc(3 * var(--u))); font-weight: 600; color: #fff; background: transparent; border: 0; outline: 0; padding: 0 0 1px; min-width: 6ch; max-width: 22ch; border-bottom: 1px dashed transparent; -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
+  input.hm-name::placeholder { color: #6b7d99; }
+  .hm-nm:hover input.hm-name, input.hm-name:focus { border-bottom-color: rgba(124,200,255,.65); }
+  .hm-nm:hover svg, .hm-nm:focus-within svg { stroke: var(--ac); }
+  /* cartão do piloto */
+  .hm-pilot { flex: none; display: flex; align-items: center; gap: calc(3 * var(--u)); padding: calc(1.8 * var(--u)) calc(3.4 * var(--u)); border-radius: 14px;
+    background: rgba(12,22,40,.72); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 8px 28px rgba(0,0,0,.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .hm-pl { min-width: calc(30 * var(--u)); }
+  .hm-pt { display: flex; align-items: center; gap: calc(1.6 * var(--u)); }
+  .hm-dot { flex: none; width: max(6px, calc(1.3 * var(--u))); height: max(6px, calc(1.3 * var(--u))); border-radius: 50%; background: #3be28c; box-shadow: 0 0 8px #3be28c; }
+  .hm-name { font-size: max(12px, calc(3 * var(--u))); font-weight: 600; white-space: nowrap; }
+  .hm-level { margin-left: auto; font: 700 max(9px, calc(2.2 * var(--u))) var(--mono); letter-spacing: .06em; color: var(--ac3); padding: .22em .7em; border-radius: 6px; background: rgba(40,110,200,.28); border: 1px solid rgba(90,170,255,.3); white-space: nowrap; }
+  .hm-xp { margin-top: calc(1.5 * var(--u)); height: max(4px, calc(1.1 * var(--u))); border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .hm-xp i { display: block; height: 100%; width: 0; min-width: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--ac2), var(--ac3)); box-shadow: 0 0 8px rgba(42,176,255,.6); transition: width .4s; }
+  .hm-sep { align-self: stretch; width: 1px; background: rgba(255,255,255,.12); }
+  .hm-hours { display: flex; align-items: center; gap: calc(2.2 * var(--u)); }
+  .hm-clk { flex: none; width: max(28px, calc(7 * var(--u))); height: max(28px, calc(7 * var(--u))); display: grid; place-items: center; border-radius: 10px; background: rgba(255,194,74,.1); border: 1px solid rgba(255,194,74,.35); }
+  .hm-clk svg { width: 58%; height: 58%; fill: none; stroke: var(--amber); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-hours b { display: block; font-size: max(13px, calc(3.5 * var(--u))); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hm-hours small { display: block; margin-top: .15em; font: 600 max(8px, calc(1.9 * var(--u))) var(--mono); letter-spacing: .1em; color: #8fa3c0; }
+  /* centro: botões à esquerda, avião à direita */
+  .hm-main { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; }
+  .hm-left { position: relative; z-index: 2; width: min(35cqw, calc(78 * var(--u) + 40px)); min-width: min(100%, 230px); display: flex; flex-direction: column; gap: calc(2.8 * var(--u)); }
+  .hm-chip { text-transform: uppercase; align-self: flex-start; display: inline-flex; align-items: center; gap: .7em; padding: .55em 1.1em; border-radius: 99px; margin-bottom: calc(.6 * var(--u));
+    font: 600 max(9px, calc(2.4 * var(--u))) var(--mono); letter-spacing: .04em; color: #c5d3e8; white-space: nowrap;
+    background: rgba(12,22,40,.7); border: 1px solid rgba(255,255,255,.11); }
+  .hm-chip svg { width: 1.25em; height: 1.25em; fill: none; stroke: var(--ac); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-card { position: relative; overflow: hidden; display: flex; align-items: center; gap: calc(3.4 * var(--u)); width: 100%; text-align: left; color: #fff; font-family: inherit;
+    padding: 0 calc(4.4 * var(--u)); border-radius: calc(3.6 * var(--u)); -webkit-tap-highlight-color: transparent; }
+  .hm-ic { flex: none; width: max(34px, calc(8 * var(--u))); height: max(34px, calc(8 * var(--u))); display: grid; place-items: center; border-radius: 12px; }
+  .hm-ic svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-tx { flex: 1; min-width: 0; }
+  .hm-t { display: block; font-size: max(13px, calc(3.9 * var(--u))); font-weight: 800; letter-spacing: .01em; line-height: 1.15; text-transform: uppercase; white-space: nowrap; }
+  .hm-s { display: block; margin-top: .3em; font-size: max(9px, calc(2.4 * var(--u))); line-height: 1.25; }
+  .hm-free { height: max(56px, calc(16 * var(--u))); pointer-events: auto; cursor: pointer; border: 1px solid rgba(160,220,255,.45);
+    background: linear-gradient(180deg, #2db4ff 0%, #1f9bf0 100%); box-shadow: 0 10px 30px rgba(31,155,240,.38), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .12s, filter .15s; }
+  .hm-free .hm-ic { background: rgba(8,50,100,.32); border: 1px solid rgba(255,255,255,.18); }
+  #start .hm-free .hm-s, #start #loadText { color: rgba(255,255,255,.82); margin-top: .3em; font-size: max(9px, calc(2.4 * var(--u))); }
+  .hm-chev { flex: none; width: max(14px, calc(3.4 * var(--u))); height: max(14px, calc(3.4 * var(--u))); fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+  .hm-free:not(:disabled):hover { filter: brightness(1.08); }
+  .hm-free:not(:disabled):active { transform: scale(.985); }
+  .hm-free:disabled { cursor: wait; filter: saturate(.7) brightness(.88); }
+  .hm-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.2); transition: opacity .4s; }
+  .hm-bar #loadBar { display: block; height: 100%; width: 0; background: #fff; transition: width .2s; }
+  #start.ready .hm-bar { opacity: 0; }
+  .hm-multi { height: max(54px, calc(15.6 * var(--u))); cursor: default; background: rgba(12,22,40,.62); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .hm-multi .hm-ic { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+  .hm-multi .hm-ic svg { stroke: #b6c4da; }
+  .hm-multi .hm-t { font-size: max(12px, calc(3.5 * var(--u))); color: #e6eefb; }
+  .hm-multi .hm-s { color: #8fa3c0; }
+  .hm-soon { flex: none; font: 800 max(8px, calc(2 * var(--u))) var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); padding: .5em .95em; border-radius: 8px; background: rgba(255,194,74,.1); border: 1px solid rgba(255,194,74,.45); white-space: nowrap; }
+  /* avião (Cessna 172) */
+  .hm-hero { position: absolute; z-index: 1; right: -1cqw; top: 50%; width: min(52cqw, calc(112 * var(--u))); transform: translateY(-58%); pointer-events: none; }
+  .hm-hero { aspect-ratio: 2 / 1; }
+  .hm-cessna { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .7s ease; filter: drop-shadow(0 22px 34px rgba(10,40,90,.55)); }
+  .hm-hero.has3d .hm-cessna { opacity: 1; }
+  .hm-hero.has3d .hm-plane { visibility: hidden; transition: visibility 0s .7s; }
+  .hm-plane { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 22px 34px rgba(10,40,90,.55)); animation: hmFloat 7s ease-in-out infinite; }
+  .hm-prop { transform-origin: 566px 182px; animation: hmProp .12s linear infinite alternate; }
+  @keyframes hmFloat { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2.2%) rotate(-.7deg); } }
+  @keyframes hmProp { from { opacity: .55; } to { opacity: .9; } }
+  @media (prefers-reduced-motion: reduce) { .hm-plane, .hm-prop { animation: none; } }
+  /* rodapé */
+  .hm-foot { flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 12px; }
+  .hm-btns { display: flex; gap: calc(2.2 * var(--u)); }
+  .hm-ib { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; gap: .6em; height: max(38px, calc(9.2 * var(--u))); padding: 0 calc(3.6 * var(--u)); border-radius: 14px;
+    font: 600 max(11px, calc(2.9 * var(--u))) Inter, "Segoe UI", system-ui, sans-serif; color: #fff; background: rgba(12,22,40,.72); border: 1px solid rgba(255,255,255,.12); -webkit-tap-highlight-color: transparent; transition: background .15s, border-color .15s; }
+  .hm-ib svg { width: 1.45em; height: 1.45em; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-ib:hover { background: rgba(30,70,120,.55); border-color: rgba(90,170,255,.5); }
+  .hm-build { font: 500 max(8px, calc(2.1 * var(--u))) var(--mono); letter-spacing: .12em; color: #66768f; text-transform: uppercase; white-space: nowrap; text-align: right; }
+  @container (max-height: 300px) { .hm-head { gap: 8px; } .hm-pilot { padding-top: 4px; padding-bottom: 4px; } }
+  @container (max-width: 640px) { .hm-left { width: 42cqw; } }
+    .hm-close { pointer-events: auto; margin-top: 18px; padding: 11px 28px; font: 700 15px "Segoe UI", system-ui, sans-serif; color: #fff; border: 0; border-radius: 10px; cursor: pointer; background: linear-gradient(135deg, #1f6bff, #3fa4ff); }
+  #settings .qb.on { background: #1f6bff; border-color: #3fa4ff; color: #fff; }
+  #settings h2, #help h2 { color: #7cc2ff; }
+  /* celular em pé: o menu aparece girado, já na horizontal (volta ao normal ao girar o aparelho) */
+  @media (orientation: portrait) {
+    #start.hm { overflow: hidden; }
+    #start.hm .hm-wrap, #settings, #help.mh { position: fixed; top: 0; left: 0; inset: auto; width: 100vh; height: 100vw; max-width: none; margin: 0; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
+    #start.hm .hm-wrap { padding: 14px; }
+  }

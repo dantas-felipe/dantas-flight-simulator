@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Simulator
+- The flight simulator is a classic global-script page kept intact in `public/sim/` and shown by `src/routes/index.tsx` in a full-screen iframe. Why: its ~60 scripts share one global scope and load order; porting to React modules would break them.
+- Files over ~20 MB never go in `public/`; upload with `lovable-assets`, keep the pointer in `src/assets/`, and list the URL in `public/sim/js/boot/asset-urls.js`. Why: hosting rejects static files over 25 MB.
