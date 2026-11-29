@@ -117,5 +117,6 @@ function addAirportDetails(ap, grp, L, apronU, apronD, apronL) {
     const term = new THREE.Group(); term.add(t1, t2, t3); term.position.copy(L(tu, tvv, 0)); term.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); grp.add(term);
     addCollider(ap, 'o terminal', tu, tvv, 23, 11, 12);
   }
+  if (window.DFS_REAL) DFS_REAL.add(ap, grp, L, apronU, apronD, apronL);   // luzes de pista, vagas, aviões estacionados (aeroportos-realismo.js)
   if (window.DFS_PATIO) DFS_PATIO.add(ap, grp, L, apronU, apronD, apronL);   // iluminação noturna do pátio (iluminacao-patio.js)
 }
