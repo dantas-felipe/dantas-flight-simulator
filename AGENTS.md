@@ -32,3 +32,4 @@ use the editor.
 ## Simulator
 - The flight simulator is a classic global-script page kept intact in `public/sim/` and shown by `src/routes/index.tsx` in a full-screen iframe. Why: its ~60 scripts share one global scope and load order; porting to React modules would break them.
 - Files over ~20 MB never go in `public/`; upload with `lovable-assets`, keep the pointer in `src/assets/`, and list the URL in `public/sim/js/boot/asset-urls.js`. Why: hosting rejects static files over 25 MB.
+- Night apron lighting lives in `public/sim/js/mundo/iluminacao-patio.js` (`DFS_PATIO`): additive ground glow per airport plus a small fixed pool of real lights moved to the poles nearest the camera, kept in the scene at intensity 0 by day. Why: one real light per pole, or adding/removing lights, slows every frame and recompiles shaders.
