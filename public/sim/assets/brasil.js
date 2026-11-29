@@ -132,6 +132,9 @@
         main: isC, real: false, numA: a.numA, numB: a.numB, tw, off: sep - wid / 2 - 0.5 + tw / 2, apD: isC ? [40, 80, 120][big] : [24, 50, 90][big], apL: isC ? [320, 350, 550][big] : [80, 200, 400][big],
       });
     }
+    if (window.DFS_OSM && airports.length) {   // traçado real (OpenStreetMap): taxiways, pátios, prédios e vagas; sem dados fica o gerador padrão
+      try { prog(0.98, 'Traçado real dos aeroportos…'); const dLa = HALF / 111320, dLo = dLa / cos0; await window.DFS_OSM.attachAll(airports, toXZ, { s: lat0 - dLa, w: lon0 - dLo, n: lat0 + dLa, e: lon0 + dLo }); if (typeof osmAlign === 'function') osmAlign(airports, hAt); } catch (e) { console.warn('[osm] sem traçado real nesta região:', e && e.message); }
+    }
     if (!airports.length) airports.push({ name: 'Sem aeródromo', code: '----', x: HALF - 900, z: HALF - 900, hdg: 0, len: 2, wid: 2, elev: +hAt(HALF - 900, HALF - 900).toFixed(1), main: false, real: false, numA: '', numB: '', tw: 12, off: 51.5, apD: 2, apL: 2 });
     const world = { world: WORLD, n: N, h0, h1, waterN: 512, sea: 0.0, airports, villages: [], lakes: [], rivers: [], origin: { lat: lat0, lon: lon0 } };
     prog(1, 'Região pronta');

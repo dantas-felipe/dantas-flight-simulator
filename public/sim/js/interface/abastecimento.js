@@ -56,7 +56,7 @@ function fuelCall() {
   if (!ap) return;
   const gs = Math.hypot(P.vel.x, P.vel.z), [pu, pv] = localUV(ap, P.pos.x, P.pos.z);
   if (!P.onGround || gs > 1.5) return toast('Pare o avião no pátio para chamar o caminhão');
-  if (Math.abs(pu - ap.apronU) > ap.apronL / 2 + 30 || pv < ap.wid / 2 + ap.off - ap.tw || pv > ap.wid / 2 + ap.off + ap.apronD + 12) return toast('Leve o avião ao pátio do aeródromo para abastecer');
+  if (!(typeof osmOnApron === 'function' && osmOnApron(ap, P.pos.x, P.pos.z)) && (typeof osmHas === 'function' && osmHas(ap) ||  Math.abs(pu - ap.apronU) > ap.apronL / 2 + 30 || pv < ap.wid / 2 + ap.off - ap.tw || pv > ap.wid / 2 + ap.off + ap.apronD + 12)) return toast('Leve o avião ao pátio do aeródromo para abastecer');
   if (P.engine !== 'off') return toast('Corte o motor (I) para abastecer');
   const T = ap.truck, [fu, fv] = uvDir(ap, P.fwd); let best = null;
   for (const s of [1, -1]) { const tu = pu - fv * 9 * s + fu * 0.5, tv = pv + fu * 9 * s + fv * 0.5, d = Math.hypot(tu - T.u, tv - T.v); if (!best || d < best.d) best = { tu, tv, d }; }

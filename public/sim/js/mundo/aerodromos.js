@@ -37,10 +37,11 @@ const lightsMat = new THREE.PointsMaterial({ size: 3.2, sizeAttenuation: false, 
 const rwNum = (deg) => pad2(Math.round((((deg % 360) + 360) % 360) / 10) || 36);
 function localUV(ap, x, z) { const dx = x - ap.x, dz = z - ap.z; return [dx * ap.fx + dz * ap.fz, dx * ap.rx + dz * ap.rz]; }
 function runwayAt(x, z) { for (const ap of airports) { const [u, v] = localUV(ap, x, z); if (Math.abs(u) <= ap.len / 2 + 6 && Math.abs(v) <= ap.wid / 2 + 3) return ap; } return null; }
-function padAt(x, z) { for (const ap of airports) { const [u, v] = localUV(ap, x, z); if (Math.abs(u) <= ap.len / 2 + 90 && v >= -(ap.wid / 2 + 70) && v <= ap.vExt) return ap; } return null; }
+function padAt(x, z) { for (const ap of airports) { const [u, v] = localUV(ap, x, z), pd = ap.pad; if (pd && u >= pd.u0 && u <= pd.u1 && v >= pd.v0 && v <= pd.v1) return ap; if (Math.abs(u) <= ap.len / 2 + 90 && v >= -(ap.wid / 2 + 70) && v <= ap.vExt) return ap; } return null; }
 function nearRunway(x, z, m = 0) {
   for (const ap of airports) {
-    const [u, v] = localUV(ap, x, z);
+    const [u, v] = localUV(ap, x, z), pd = ap.pad;
+    if (pd && u > pd.u0 - m && u < pd.u1 + m && v > pd.v0 - m && v < pd.v1 + m) return true;   // área do traçado real (OSM)
     if (Math.abs(u) < ap.len / 2 + 100 + m && v > -(ap.wid / 2 + 80 + m) && v < ap.vExt + 10 + m) return true;
     if (Math.abs(v) < 70 + m * 0.5 && Math.abs(u) < ap.len / 2 + 900) return true;
   }
@@ -125,7 +126,8 @@ function buildAirport(ap) {
   const apronD = ap.apD, apronL = ap.apL, apronU = ap.apU0 ?? (ap.main ? -ap.len / 2 + 170 + apronL / 2 : -ap.len / 4);
   ap.apronU = apronU; ap.apronD = apronD; ap.apronL = apronL;
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(apronD, apronL).rotateX(-Math.PI / 2), matConcrete);
-  apron.position.copy(L(apronU, ap.wid / 2 + APRON_OFF + 0.5 + apronD / 2, 0.04)); apron.receiveShadow = true; grp.add(apron);
+  const osm = typeof osmHas === 'function' && osmHas(ap);   // com traçado real (OSM) o pátio e os prédios genéricos não são criados
+  apron.position.copy(L(apronU, ap.wid / 2 + APRON_OFF + 0.5 + apronD / 2, 0.04)); apron.receiveShadow = true; if (!osm) grp.add(apron);
   const place = (src, u, v, rotY, s = 1) => {
     const o = src.clone(true); o.position.copy(L(u, v)); o.rotation.y = rotY; o.scale.setScalar(s);
     o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
@@ -137,6 +139,7 @@ function buildAirport(ap) {
     addCollider(ap, 'um hangar', u, v, 24 * s, 14 * s, 15 * s);
   };
   if (ap.real) addRealBuildings(ap, grp, L);
+  else if (osm) { /* prédios reais desenhados por DFS_OSM.build */ }
   else if (ap.main) {
     for (let k = 0; k < 4; k++) hangar(apronU - 130 + k * 52, ap.wid / 2 + APRON_OFF + 0.5 + apronD + 15, 1);
     const tu = apronU + 95, tv = ap.wid / 2 + APRON_OFF + 0.5 + apronD + 21.5;

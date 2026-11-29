@@ -120,7 +120,7 @@
     return fenceMat;
   }
   function fence(ap, grp, L) {
-    const H = 2.3, u0 = -ap.len / 2 - 82, u1 = ap.len / 2 + 82, v0 = -(ap.wid / 2 + 62), v1 = (ap.vExt || ap.wid / 2 + 150) - 6;
+    const pd = ap.pad, H = 2.3, u0 = pd ? pd.u0 + 4 : -ap.len / 2 - 82, u1 = pd ? pd.u1 - 4 : ap.len / 2 + 82, v0 = pd ? pd.v0 + 4 : -(ap.wid / 2 + 62), v1 = pd ? pd.v1 - 4 : (ap.vExt || ap.wid / 2 + 150) - 6;   // pd: área do traçado real (OSM)
     const C = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], pos = [], uv = [], idx = [], posts = [];
     for (let i = 0; i < 4; i++) {
       const a = C[i], b = C[(i + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = pos.length / 3;
@@ -192,5 +192,12 @@
     try { beacon(ap, grp, L, apronU, apronD, apronL); } catch (e) { console.warn('[realismo] farol:', e); }
     try { runwayMarks(ap, grp, L); } catch (e) { console.warn('[realismo] marcas de pista:', e); }
   }
-  window.DFS_REAL = { cfg: CFG, add };
+  // aeroportos com traçado real (OSM): só o que não depende do pátio genérico
+  function addOsm(ap, grp, L) {
+    shared();
+    try { runwayLights(ap, grp, L); } catch (e) { console.warn('[realismo] luzes de pista:', e); }
+    try { fence(ap, grp, L); } catch (e) { console.warn('[realismo] cerca:', e); }
+    try { runwayMarks(ap, grp, L); } catch (e) { console.warn('[realismo] marcas de pista:', e); }
+  }
+  window.DFS_REAL = { cfg: CFG, add, addOsm };
 })();

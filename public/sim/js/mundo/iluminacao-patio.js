@@ -80,5 +80,21 @@
     for (const l of lights) l.intensity = l.userData.on ? CFG.intensidade * n : 0;
   }
 
-  window.DFS_PATIO = { cfg: CFG, add, update };
+  // pontos de luz em posições livres (u,v) — usado pelos pátios do traçado real (osm-ligacao.js)
+  function addSpots(ap, grp, L, pts, r) {
+    const pos = [], uv = [], idx = [], spots = [];
+    grp.updateMatrixWorld(true);
+    for (const [u, v] of pts) {
+      const k = pos.length / 3;
+      for (const [du, dv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const w = L(u + du * r, v + dv * r, 0.1); pos.push(w.x, w.y, w.z); uv.push((du + 1) / 2, (dv + 1) / 2); }
+      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+      spots.push(grp.localToWorld(L(u, v, CFG.altura)));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, glowMaterial()); m.renderOrder = 3; grp.add(m);
+    ap.apronSpots = spots; tNext = 0;
+  }
+
+  window.DFS_PATIO = { cfg: CFG, add, addSpots, update };
 })();

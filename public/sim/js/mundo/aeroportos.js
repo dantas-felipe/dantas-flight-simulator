@@ -4,8 +4,8 @@
    ========================================================================= */
 const paved = [];
 function pavedAt(x, z) {
-  for (const p of paved) { const [u, v] = localUV(p.ap, x, z); if (Math.abs(u - p.u) < p.hu && Math.abs(v - p.v) < p.hv) return true; }
-  return false;
+  for (const p of paved) { if (p.ap.osmApron === p) continue; const [u, v] = localUV(p.ap, x, z); if (Math.abs(u - p.u) < p.hu && Math.abs(v - p.v) < p.hv) return true; }
+  return !!(window.DFS_OSM && DFS_OSM.pavedAt(x, z));   // pavimento do traçado real (OSM)
 }
 let taxiTex = null;
 function getTaxiTexture() {
@@ -44,6 +44,7 @@ function makeFuelTruck() {
   return g;
 }
 function addAirportDetails(ap, grp, L, apronU, apronD, apronL) {
+  if (typeof osmHas === 'function' && osmHas(ap)) return addOsmDetails(ap, grp, L);   // traçado real (osm-ligacao.js)
   const wid = ap.wid, len = ap.len, APRON_OFF = ap.off;
   paved.push({ ap, u: apronU, v: wid / 2 + APRON_OFF + 0.5 + apronD / 2, hu: apronL / 2, hv: apronD / 2 });
   // taxiway paralela entre a pista e o pátio, com ligações (conectores) pista ↔ taxiway; o pátio encosta na taxiway

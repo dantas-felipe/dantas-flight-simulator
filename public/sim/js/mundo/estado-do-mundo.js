@@ -89,10 +89,10 @@ function heightAt(x, z) {
 }
 function padFlat(x, z, h) {   // aplaina o terreno sob a pista, a taxiway e o pátio (cota do aeródromo) com transição de 45 m
   for (let i = 0; i < airports.length; i++) {
-    const ap = airports[i], dx = x - ap.x, dz = z - ap.z, R = Math.hypot(ap.len / 2 + 90, ap.vExt + 50);
+    const ap = airports[i], dx = x - ap.x, dz = z - ap.z, pd = ap.pad, R = pd ? Math.hypot(Math.max(-pd.u0, pd.u1) + 50, Math.max(-pd.v0, pd.v1) + 50) : Math.hypot(ap.len / 2 + 90, ap.vExt + 50);   // pd: área do traçado real (OSM)
     if (dx * dx + dz * dz > R * R) continue;
     const u = dx * ap.fx + dz * ap.fz, v = dx * ap.rx + dz * ap.rz;
-    const eu = Math.max(0, Math.abs(u) - (ap.len / 2 + 40)), ev = Math.max(0, v > 0 ? v - ap.vExt : -v - (ap.wid / 2 + 30));
+    const eu = pd ? Math.max(0, u - pd.u1, pd.u0 - u) : Math.max(0, Math.abs(u) - (ap.len / 2 + 40)), ev = pd ? Math.max(0, v - pd.v1, pd.v0 - v) : Math.max(0, v > 0 ? v - ap.vExt : -v - (ap.wid / 2 + 30));
     const w = 1 - smooth(0, 45, Math.hypot(eu, ev));
     if (w > 0) h = lerp(h, ap.elev, w);
   }
