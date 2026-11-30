@@ -12,7 +12,7 @@
    ========================================================================= */
 window.DFS_OSM_CONFIG = Object.assign({
   endpoints: ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
-  timeoutMs: 9000,
+  timeoutMs: 14000, deadlineMs: 32000,   // a consulta completa pode levar ~10–30 s na 1ª visita (depois fica 30 dias em cache)
 }, window.DFS_OSM_CONFIG || {});
 
 const osmHas = (ap) => !!(window.DFS_OSM && ap && DFS_OSM.has(ap));
