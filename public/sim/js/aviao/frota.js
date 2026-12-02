@@ -58,6 +58,7 @@ function activateAircraft(id) {   // troca o modelo visível e os coeficientes d
   Object.assign(AC, JSON.parse(JSON.stringify(AC_DEFAULT)), JSON.parse(JSON.stringify(AIRCRAFT.find((a) => a.id === id).profile)));
   curAc = id;
   window.DFS_CURRENT_AIRCRAFT = id;
+  if (window.DFS_STATE) DFS_STATE.checkAircraft('activateAircraft');   // V12.0: coeficientes e pontos do modelo válidos
   LIV.refresh();
 }
 /* SPEED BRAKE: botão SPD BRK do menu lateral. Fica ativo só nas aeronaves cujo perfil (AIRCRAFT[].profile) declara:
@@ -598,6 +599,7 @@ function respawn(ap = lastAirport) {
   camDir.copy(P.fwd); look.yaw = 0; look.pitch = 0;
   if (window.DFS_AV) DFS_AV.reset();   // sensores reiniciam no novo ponto (evita pico de VSI após o teleporte)
   FX.clear(); hideMsg();
+  if (window.DFS_STATE) DFS_STATE.checkInitial('respawn');   // V12.0: estado inicial válido
 }
 function toggleEngine() {
   if (FUEL.busy()) return toast('Aguarde o fim do abastecimento');

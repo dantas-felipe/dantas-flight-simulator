@@ -23,7 +23,7 @@ function needle(c, x, y, a, len, w, col, tail = 0.16) {
   c.fillStyle = col; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 3; c.fill(); c.restore();
 }
 function hub(c, x, y, r = 4.5) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = '#c9d3e0'; c.fill(); }
-function label(c, txt, x, y, size = 10, col = '#9fb0c8', weight = 600, align = 'center') { c.font = `${weight} ${size}px ${FONT}`; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(txt, x, y); }
+function label(c, txt, x, y, size = 10, col = '#9fb0c8', weight = 600, align = 'center') { c.font = `${weight} ${size}px ${FONT}`; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(DFS_SAFE.text(txt), x, y); }   // V12.0: nunca desenha NaN/Infinity/undefined
 function digital(c, x, y, main, sub, s = 1) {
   c.font = `700 ${14 * s}px ${FONT}`; const w = Math.max(c.measureText(main).width + 14 * s, 54 * s);
   rr(c, x - w / 2, y - 11 * s, w, 21 * s, 5 * s); c.fillStyle = '#05070a'; c.fill(); c.lineWidth = 1; c.strokeStyle = '#3a4250'; c.stroke();
@@ -339,6 +339,7 @@ function gaugeCanvas(key, fn) {   // g.k > 1: a tela é desenhada em resolução
 }
 function updateCockpitGauges(tgt) {
   const kt = P.ias * KT, hdg = headingMag();
+  const av = window.DFS_AV?.state || P;   // V12.0: referência que faltava (o altímetro, o variômetro e os demais mostradores do Cessna paravam de atualizar)
   if (curAc === 'pa46') {   // painel G1000 do Meridian
     const tg = tgt ? { code: tgt.code, brg: bearingTo(tgt), nm: Math.hypot(tgt.x - P.pos.x, tgt.z - P.pos.z) / 1852 } : null;
     gaugeCanvas('pfd_L', (c, S, H) => drawPFD(c, S, H, tg)); gaugeCanvas('pfd_R', (c, S, H) => drawPFD(c, S, H, tg));

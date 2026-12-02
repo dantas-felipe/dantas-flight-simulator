@@ -31,15 +31,16 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
   }
 }
 </script>
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js" crossorigin>
-<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js" crossorigin>
-<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<!-- V12.0: o Three.js fica dentro do projeto (vendor/three, versão 0.160.0) — o jogo não depende mais de um CDN externo para abrir -->
+<link rel="modulepreload" href="./vendor/three/three.module.js">
+<link rel="modulepreload" href="./vendor/three/addons/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="./vendor/three/addons/utils/BufferGeometryUtils.js">
+<script src="js/nucleo/dfs-seguro.js"></script>
 <script src="js/boot/asset-urls.js"></script>
 <script>
 // >>> AJUSTE AQUI o caminho do seu .glb (se souber o certo, deixe só ele na lista) <<<
@@ -184,7 +185,7 @@ window.__cessnaGLB = Promise.any(window.__GLB_CANDIDATES.map(function(u){
 <div id="loadErr" class="overlay dim hidden">
   <div class="card glass" style="width:min(560px,100%);text-align:center">
     <h2 style="margin-top:0">Não foi possível carregar o jogo</h2>
-    <p class="note" id="loadErrText" style="font-size:15px">Verifique sua conexão com a internet (o Three.js vem do CDN unpkg.com) e recarregue a página.
+    <p class="note" id="loadErrText" style="font-size:15px">Verifique sua conexão com a internet e recarregue a página.
     Se abriu o arquivo direto do disco, use um servidor local ou o link do GitHub Pages.</p>
   </div>
 </div>
@@ -327,12 +328,14 @@ let t0 = performance.now();
 <script defer src="js/aviao/motor.js"></script>
 <script defer src="js/aviao/frota.js"></script>
 <script defer src="js/aviao/avionica-sensores.js"></script>
+<script defer src="js/aviao/estado-aeronave.js"></script>
 <script defer src="js/aviao/flight-test-bench.js"></script>
 <script defer src="js/efeitos/efeitos.js"></script>
 <script defer src="js/audio/audio.js"></script>
 <script defer src="js/controles/entrada.js"></script>
 <script defer src="js/navegacao.js"></script>
 <script defer src="js/interface/instrumentos.js"></script>
+<script defer src="js/nucleo/protecao-sistemas.js"></script>
 <script defer src="js/mundo/ciclo-dia-noite.js"></script>
 <script defer src="js/mundo/ceu-astronomico.js"></script>
 <script defer src="js/principal/loop-principal.js"></script>
