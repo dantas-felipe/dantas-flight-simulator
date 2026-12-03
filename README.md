@@ -24,3 +24,6 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Créditos de modelos 3D
+Painel do Cessna 172 ("cessna skyhawk Cockpit", Shady Tex) e caminhão de abastecimento ("Fuel Truck", zairiqzairiq), ambos CC-BY-4.0 via Sketchfab. Detalhes em `public/sim/assets/CREDITS.md`.

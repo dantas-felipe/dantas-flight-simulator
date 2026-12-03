@@ -83,8 +83,9 @@
   var lookUp = function (e) { if (e.pointerId === lookId) { lookId = null; window.dispatchEvent(new MouseEvent('mouseup', { button: 2 })); } };
   cv.addEventListener('pointerup', lookUp); cv.addEventListener('pointercancel', lookUp);
   // leituras da manete
+  var lastH = '', lastT = '';
   (function loop() {
-    try { var p = window.DFS_P; if (p) { $('tThrFill').style.height = (p.thr * 100) + '%'; var t = 'POT. ' + Math.round(p.thr * 100) + '%', l = $('tThrLbl'); if (l.textContent !== t) l.textContent = t; } } catch (e) {}
+    try { var p = window.DFS_P; if (p) { var h = (p.thr * 100).toFixed(1); if (h !== lastH) { lastH = h; $('tThrFill').style.height = h + '%'; } var t = 'POT. ' + Math.round(p.thr * 100) + '%'; if (t !== lastT) { lastT = t; $('tThrLbl').textContent = t; } } } catch (e) {}   // OTIMIZAÇÃO: só mexe no DOM quando muda
     requestAnimationFrame(loop);
   })();
 })();

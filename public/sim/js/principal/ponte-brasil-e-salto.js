@@ -46,14 +46,14 @@ window.DFS_API = {
     if (fuelKg > 0) { P.fuel = Math.min(1, fuelKg / AC.mf); toast(`Tanque abastecido para o plano de voo · ${Math.round(P.fuel * AC.mf)} kg`, 6); }
     return true;
   },
-  snapshot() { return { ac: curAc, q: P.q.toArray(), vel: P.vel.toArray(), w: P.w.toArray(), thr: P.thr, pf: P.pf, rpm: P.rpm, engine: P.engine, flapSel: P.flapSel, flapDeg: P.flapDeg, trim: P.trim, fuel: P.fuel, tod: timeOfDay, wxKey, windDir, windKt }; },
+  snapshot() { return { ac: curAc, q: P.q.toArray(), vel: P.vel.toArray(), w: P.w.toArray(), thr: P.thr, pf: P.pf, rpm: P.rpm, engine: P.engine, flapSel: P.flapSel, flapDeg: P.flapDeg, gearSel: P.gearSel, gearPos: P.gearPos, trim: P.trim, fuel: P.fuel, tod: timeOfDay, wxKey, windDir, windKt }; },
 };
 async function resumeHop(h) {
   try { await ensureAircraft(h.ac); activateAircraft(h.ac); } catch (e) { console.warn('aeronave do salto', e); }
   sel.open = false; menuCam.span = 0; $('start').classList.add('hidden'); $('sel').classList.add('hidden'); $('hud').style.display = 'block'; hudOn = false; mapOn = false;
   lastAirport = mainAirport; state = 'play'; respawn(mainAirport);
   P.pos.set(h.x, Math.max(h.y, heightAt(h.x, h.z) + 25), h.z); P.q.fromArray(h.q); P.vel.fromArray(h.vel); P.w.fromArray(h.w); basis();
-  Object.assign(P, { thr: h.thr, pf: h.pf, rpm: h.rpm, engine: h.engine, flapSel: h.flapSel, flapDeg: h.flapDeg, trim: h.trim, fuel: h.fuel, onGround: false, wasFlying: true, parking: false, airT: 5, touch: null });
+  Object.assign(P, { thr: h.thr, pf: h.pf, rpm: h.rpm, engine: h.engine, flapSel: h.flapSel, flapDeg: h.flapDeg, gearSel: h.gearSel === undefined ? 1 : h.gearSel, gearPos: h.gearPos === undefined ? 1 : h.gearPos, trim: h.trim, fuel: h.fuel, onGround: false, wasFlying: true, parking: false, airT: 5, touch: null });
   timeOfDay = h.tod; wxKey = h.wxKey; Object.assign(wx, WX[wxKey]); windDir = h.windDir; windKt = h.windKt; updateSky(true);
   camDir.copy(P.fwd); toast('Nova região carregada · voo retomado', 4); canvas.focus();
 }

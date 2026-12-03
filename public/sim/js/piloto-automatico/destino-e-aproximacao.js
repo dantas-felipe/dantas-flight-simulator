@@ -141,6 +141,7 @@ function apprFly(dt, A) {   // sequencia os segmentos e devolve rolamento e raz�
     const gsAlt = apprGsAlt(ap, A.d), err = gsAlt - alt;
     if (managed && !AP.gsCap && Math.abs(A.xte) < 500 && err <= 60 && err > -300 && A.d > 1500) { AP.gsCap = true; apprSpeed(A.d < plan.sFaf ? V.fin : V.ini); toast('Rampa 3° capturada', 4); }
     if (managed && AP.gsCap) {   // configuração por distância na rampa: flaps intermediários ~1 NM antes do FAF, final no FAF
+      if (A.d < plan.sFaf + 3 * NM && window.DFS_GEAR && DFS_GEAR.available() && DFS_GEAR.pos() < 0.98 && DFS_GEAR.sel() === false && P.ias * KT <= AC.gearRetract.vlo) DFS_GEAR.set(true);   // V12.2: trem na aproximação
       if (A.d < plan.sFaf + NM && P.flapSel < 1) { P.flapSel = 1; toast(`Flaps ${AC.FLAPS[1]}°`, 3); }
       if (A.d < plan.sFaf) { apprSpeed(V.fin); if (P.flapSel < 2) { P.flapSel = 2; toast(`Flaps ${AC.FLAPS[2]}° · velocidade de final ${V.fin} kt`, 3); } } else apprSpeed(V.ini);
     }

@@ -43,8 +43,14 @@ const skyMat = new THREE.ShaderMaterial({
   vertexShader: `varying vec3 vDir; void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`,
   fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunVis; uniform float uGlow; varying vec3 vDir;
     void main() { vec3 d = normalize(vDir); float h = max(d.y, 0.0);
-      vec3 col = mix(uHorizon, uTop, pow(smoothstep(0.0, 1.0, h), 0.5));
+      // gradiente Rayleigh: o azul satura rápido acima do horizonte e há uma faixa de névoa clara rente ao chão
+      float zen = pow(clamp(h, 0.0, 1.0), 0.42);
+      vec3 col = mix(uHorizon, uTop, smoothstep(0.0, 1.0, zen));
+      col = mix(col, uHorizon * 1.06, exp(-h * 18.0) * 0.30);
       float s = max(dot(d, normalize(uSunDir)), 0.0);
+      // espalhamento Mie (Henyey-Greenstein): halo largo e suave em volta do Sol
+      float mu = dot(d, normalize(uSunDir)), g = 0.78, hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);
+      col += uSunColor * hg * 0.020 * uSunVis * (0.35 + 0.65 * exp(-h * 3.0));
       col += uSunColor * pow(max(dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5)), 0.0), 5.0) * exp(-h * 5.0) * uGlow * 0.45;
       col += uSunColor * (pow(s, 1500.0) * 9.0 + pow(s, 90.0) * 0.35 + pow(s, 7.0) * 0.12) * uSunVis * step(-0.02, d.y);
       gl_FragColor = vec4(col, 1.0);

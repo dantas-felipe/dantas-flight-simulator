@@ -36,9 +36,30 @@ function setupMeridian(gltf) {
   pivot('wheel_R', wheels.filter((m) => !/front/.test(m.name) && bx(m) >= 0));
   AV.pts = {
     gearL: Gp(1.745, 0.15, 0.51), gearR: Gp(-1.745, 0.15, 0.51), gearN: Gp(0, 0.17, 2.79), eye: Gp(0.3, 1.72, 0.95),
+    bellyF: Gp(0, 0.50, 2.2), bellyR: Gp(0, 0.50, -1.5),   // pontos de apoio da fuselagem (pouso de barriga)
     wingL: Gp(6.0, 1.28, 0.58), wingR: Gp(-6.0, 1.28, 0.58), tail: Gp(0, 1.2, -4.0), fin: Gp(0, 3.25, -3.9), nose: Gp(0, 1.25, 4.15), hub: Gp(0, 1.25, 3.7),
   };
-  AV.radius = { L: 0.2 * S, R: 0.2 * S, N: 0.16 * S }; AV.propR = 0.87 * S;
+  AV.radius = { L: 0.2 * S, R: 0.2 * S, N: 0.16 * S, BF: 0.02, BR: 0.02 }; AV.propR = 0.87 * S;
+  /* TREM RETRÁTIL (V12.2) — agrupa, por perna, a roda + as peças pequenas da parte de baixo da perna/portas (escolhidas pela geometria:
+     o GLB não separa o trem por nome). updateGearRig() as sobe para dentro do avião; recolhido, o grupo fica oculto. */
+  (function buildGearRig() {
+    const rig = {}, inv = AV.root.matrixWorld.clone().invert(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+    for (const [id, a] of [['L', AV.pts.gearL], ['R', AV.pts.gearR], ['N', AV.pts.gearN]]) { const g = new THREE.Group(); g.name = 'gear_' + id; AV.root.add(g); rig[id] = { g, anchor: a.clone(), n: 0 }; }
+    AV.root.updateMatrixWorld(true);
+    for (const [pn, id] of [['wheel_L', 'L'], ['wheel_R', 'R'], ['wheel_N', 'N']]) if (AV.parts[pn]) { rig[id].g.attach(AV.parts[pn]); rig[id].n++; }
+    const picked = [];
+    for (const m of meshes) {
+      if (!m.parent || /^wheel_/.test(m.parent.name) || /^gear_/.test(m.parent.name) || /^(interior_|texCocpit|propeller)/.test(m.name) || (m.material && [].concat(m.material).includes(glass))) continue;
+      const b = new THREE.Box3().setFromObject(m).applyMatrix4(inv); b.getCenter(c); b.getSize(sz);
+      if (Math.max(sz.x, sz.y, sz.z) > 1.7) continue;   // fuselagem, asa e carenagens grandes ficam de fora
+      for (const id of ['L', 'R', 'N']) {
+        const a = rig[id].anchor, dy = c.y - a.y, d = Math.hypot(c.x - a.x, c.z - a.z);
+        if (d < (id === 'N' ? 0.6 : 0.9) && dy > -0.45 && dy < 0.55) { rig[id].g.attach(m); rig[id].n++; picked.push(id + ':' + m.name); break; }
+      }
+    }
+    AV.gearRig = rig;
+    console.info('[DFS] trem do Meridian — peças agrupadas:', picked.length ? picked.join(', ') : '(só as rodas)');
+  })();
   // telas vivas (estilo G1000) sobre as telas fotografadas do painel: PFD do piloto, tela central (motor + mapa) e PFD do copiloto
   // posições medidas na textura do painel (plano em z = 1,425 do GLB): [x do centro, y do centro, largura, altura] em metros
   const gk = qual === 'high' ? 2 : 1;   // fator de supersampling das telas
@@ -52,4 +73,22 @@ function setupMeridian(gltf) {
   });
   buildAircraftLights(Gp(0, 0.8, 2.8));
   LIV.prepare();
+}
+
+/* V12.2 — animação do trem: sobe e entra (principais para dentro, nariz para trás) e some quando recolhido. pos: 1 = baixo, 0 = cima. */
+const _gq = new THREE.Quaternion(), _gX = new THREE.Vector3(1, 0, 0), _gZ = new THREE.Vector3(0, 0, 1), _gA = new THREE.Vector3();
+function updateGearRig(pos) {
+  const rig = AV.gearRig; if (!rig) return;
+  const k = pos * pos * (3 - 2 * pos), r = 1 - k;   // r = 0 estendido, 1 recolhido
+  for (const id of ['L', 'R', 'N']) {
+    const e = rig[id]; if (!e) continue;
+    e.g.visible = pos > 0.04;
+    if (r < 1e-4) { e.g.position.set(0, 0, 0); e.g.quaternion.identity(); continue; }
+    const a = e.anchor; let dx = 0, dy, dz = 0;
+    if (id === 'N') { _gq.setFromAxisAngle(_gX, -1.48 * r); dy = 0.80 * r; dz = 0.35 * r; }
+    else { const inward = -Math.sign(a.x) || 1; _gq.setFromAxisAngle(_gZ, -inward * -1.3 * r); dx = inward * 0.75 * Math.abs(a.x) * r; dy = 1.0 * r; }
+    e.g.quaternion.copy(_gq);
+    _gA.copy(a).applyQuaternion(_gq);
+    e.g.position.set(a.x - _gA.x + dx, a.y - _gA.y + dy, a.z - _gA.z + dz);
+  }
 }

@@ -32,7 +32,7 @@
     if ((L && now - L.t < cfg.every && km < cfg.moveKm) || now < st.retryAt) return;
     st.busy = true;
     fetchWx(ll[0], ll[1]).then((d) => { st.last = { lat: ll[0], lon: ll[1], t: now }; window.DFS_WX_SET(d, !L); })
-      .catch(() => { st.retryAt = now + 60000; }).finally(() => { st.busy = false; });
+      .catch(() => { st.retryAt = now + 20000; }).finally(() => { st.busy = false; });
   }
   setInterval(tick, 4000);
   window.DFSW = { refresh() { st.last = null; st.retryAt = 0; } };

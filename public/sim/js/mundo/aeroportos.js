@@ -23,7 +23,7 @@ function signTexture(letter) {
   g.fillStyle = '#e8c94a'; g.font = 'bold 46px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, 64, 34);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function makeFuelTruck() {
+function makeFuelTruckProcedural() {   // provisório (e reserva se o GLB não carregar)
   const g = new THREE.Group(), M = (c, r = 0.6, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o }), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const c = cv.getContext('2d');
   c.fillStyle = '#f08a00'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#fff'; c.font = '800 38px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('AVGAS 100LL', 128, 34);
@@ -43,8 +43,50 @@ function makeFuelTruck() {
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
+/* Caminhão de abastecimento: modelo "Fuel Truck" de zairiqzairiq (Sketchfab) — CC-BY-4.0, ver assets/CREDITS.md.
+   Aparece o provisório na hora; quando o GLB carrega (uma vez só, compartilhado), ele o substitui. */
+const FUEL_TRUCK_URL = './assets/fuel_truck.glb', FUEL_TRUCK_LEN = 9;   // comprimento final em metros (o original sai com ~11 m)
+let fuelTruckTpl = null, fuelTruckPromise = null;
+function loadFuelTruckTpl() {
+  if (fuelTruckPromise) return fuelTruckPromise;
+  return fuelTruckPromise = new GLTFLoader().loadAsync(FUEL_TRUCK_URL).then((gltf) => {
+    const src = gltf.scene, bx = new THREE.Box3(), c = new THREE.Vector3();
+    src.updateMatrixWorld(true);
+    const find = (re) => { let r = null; src.traverse((o) => { if (o.isMesh && re.test(o.name)) r = r || o; }); return r; };
+    const ctr = (o) => bx.setFromObject(o).getCenter(c).clone();
+    const fl = find(/front_lights/), rl = find(/rear_lights/);
+    const holder = new THREE.Group(); holder.add(src);
+    // gira para a frente do caminhão ficar em -Z (convenção do jogo); frente = das lanternas traseiras para as dianteiras
+    if (fl && rl) { const f = ctr(fl).sub(ctr(rl)); holder.rotation.y = Math.atan2(f.x, -f.z); }
+    holder.updateMatrixWorld(true);
+    const size = bx.setFromObject(holder).getSize(new THREE.Vector3()), k = FUEL_TRUCK_LEN / size.z;
+    holder.scale.setScalar(k); holder.updateMatrixWorld(true);
+    const b = bx.setFromObject(holder); b.getCenter(c);
+    const wrap = new THREE.Group(); wrap.add(holder); holder.position.set(-c.x, -b.min.y, -c.z + 0.4);   // centrado, rodas no chão
+    wrap.updateMatrixWorld(true);
+    const win = find(/windows/); let beacon = new THREE.Vector3(0, 3.4, -2.5);
+    if (win) { const w = bx.setFromObject(win); w.getCenter(c); beacon.set(c.x, w.max.y + 0.12, c.z); }
+    wrap.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return fuelTruckTpl = { wrap, beacon };
+  }).catch((e) => { console.warn('[caminhão] GLB não carregou, mantendo o provisório', e); return null; });
+}
+function upgradeFuelTruck(g) {
+  const t = fuelTruckTpl; if (!t || g.userData.glb) return;
+  const bc = g.userData.beacon;
+  for (const ch of g.children.slice()) if (ch !== bc) g.remove(ch);
+  g.add(t.wrap.clone(true)); if (bc) bc.position.copy(t.beacon); g.userData.glb = true;
+}
+function makeFuelTruck() {
+  const g = makeFuelTruckProcedural();
+  if (fuelTruckTpl) upgradeFuelTruck(g); else loadFuelTruckTpl().then((t) => { if (t) upgradeFuelTruck(g); });
+  return g;
+}
 function addAirportDetails(ap, grp, L, apronU, apronD, apronL) {
   if (typeof osmHas === 'function' && osmHas(ap)) return addOsmDetails(ap, grp, L);   // traçado real (osm-ligacao.js)
+  if (!ap.real) {   // sem traçado real: não se inventa taxiway, pátio, terminal nem vagas — fica só a pista real
+    if (window.DFS_REAL && DFS_REAL.addOsm) DFS_REAL.addOsm(ap, grp, L);   // luzes/marcas de pista e cerca
+    return;
+  }
   const wid = ap.wid, len = ap.len, APRON_OFF = ap.off;
   paved.push({ ap, u: apronU, v: wid / 2 + APRON_OFF + 0.5 + apronD / 2, hu: apronL / 2, hv: apronD / 2 });
   // taxiway paralela entre a pista e o pátio, com ligações (conectores) pista ↔ taxiway; o pátio encosta na taxiway

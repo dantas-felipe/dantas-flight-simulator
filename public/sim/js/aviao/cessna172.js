@@ -2,7 +2,7 @@
 /* =========================================================================
    AVIÃO — Cessna 172 (assets/cessna172.glb) e peças animadas
    ========================================================================= */
-const AV = { root: new THREE.Group(), parts: {}, base: {}, pts: {}, gauges: {}, interior: [], exterior: [] };
+const AV = { root: new THREE.Group(), parts: {}, base: {}, pts: {}, gauges: {}, interior: [], exterior: [], gearRig: null };
 scene.add(AV.root);
 const GAUGE_SIZE = 256;
 function shrinkTextures(root, maxSize, only) {   // reduz a memória de vídeo: redimensiona texturas maiores que o limite (only = filtro opcional de malhas)

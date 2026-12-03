@@ -5,7 +5,7 @@
    Base das nuvens baixas estimada por 125·(T − Td); cúmulos 3D só em tempo bom; decks seguem o avião (sem limite de mundo).
    ========================================================================= */
 const DECKS = [], cloudDrift = new THREE.Vector2();
-let cloudLastT = 0, deckRef = null, cbAgl = 1500;
+let cloudLastT = 0, deckRef = null, cbAgl = 1500, cloudFxEl = null, cloudFxOp = '';
 function buildCloudDecks() {
   const vert = `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
   const frag = `uniform float uCover, uScale, uAlt, uBand, uDark, uOp, uCirrus; uniform vec2 uDrift; uniform vec3 uSunDir, uSunCol, uAmb, uHor; varying vec3 vW;
@@ -13,17 +13,21 @@ function buildCloudDecks() {
     float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
     float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; } return s; }
     void main() {
-      vec3 rel = vW - cameraPosition; float dist = length(rel.xz); vec3 view = normalize(rel);
+      vec3 rel = vW - cameraPosition; float dist = length(rel.xz);
+      float aEnv = uOp * (1.0 - smoothstep(35000.0, 62000.0, dist)) * smoothstep(0.0, uBand, abs(cameraPosition.y - uAlt));
+      if (aEnv < 0.004) discard;   // OTIMIZAÇÃO: fora da faixa de altitude da camada / na borda distante o resultado é transparente: não calcula o ruído
+      vec3 view = normalize(rel);
       vec2 p = (vW.xz - uDrift) / uScale, q = p;
       if (uCirrus > 0.5) { vec2 w = normalize(vec2(0.8, 0.6)); q = vec2(dot(p, w) * 0.28, dot(p, vec2(-w.y, w.x)) * 1.5); }
       float n = fbm(q + 0.35 * vec2(vn(q * 1.7), vn(q * 1.7 + 7.0)));
       float thr = mix(0.82, 0.16, uCover), d = smoothstep(thr, thr + 0.2, n), thick = smoothstep(thr, thr + 0.45, n);
+      if (d <= 0.0) discard;   // OTIMIZAÇÃO: pixel de céu limpo: pula o 2º fbm (sombreamento)
       float ns = fbm(q + normalize(uSunDir.xz + vec2(1e-4)) * 0.07), shade = clamp(0.62 + (n - ns) * 3.2, 0.0, 1.0);
       vec3 col = mix(uAmb * 0.7, uAmb + uSunCol * 0.85, shade);
       col = mix(col, col * vec3(0.55, 0.58, 0.64), uDark * thick);
       col += uSunCol * pow(max(dot(view, normalize(uSunDir)), 0.0), 6.0) * 0.25 * d * (1.0 - 0.6 * thick);
       col = mix(col, uHor, smoothstep(6000.0, 60000.0, dist) * 0.75);
-      float a = d * uOp * (1.0 - smoothstep(35000.0, 62000.0, dist)) * smoothstep(0.0, uBand, abs(cameraPosition.y - uAlt));
+      float a = d * aEnv;
       gl_FragColor = vec4(col, a);
       #include <colorspace_fragment>
     }`;
@@ -45,23 +49,28 @@ function updateClouds(cp) {
   let white = 0;
   if (cloudMesh) {   // cúmulos 3D: base comum (real), repetição infinita em torno da câmera
     cloudMesh.position.set(cloudDrift.x, lowAlt, cloudDrift.y); cloudWrap.value.set(cp.x, cp.z);
-    if (cp.y > lowAlt - 60 && cp.y < lowAlt + 900) {
-      const S = CLOUD_S, ox = cloudMesh.position.x, oz = cloudMesh.position.z;
-      for (let ci = 0, cn = cloudMesh.count; ci < cn; ci++) {
-        const [x, y, z, s] = cloudPuffs[ci], rr = s * S, dy = (cp.y - (lowAlt + y * S)) / (rr * 0.6); if (dy > 1.2 || dy < -1.2) continue;
-        let ddx = cp.x - (ox + x * S), ddz = cp.z - (oz + z * S); ddx -= CLOUD_PER * Math.round(ddx / CLOUD_PER); ddz -= CLOUD_PER * Math.round(ddz / CLOUD_PER);
-        const dx = ddx / rr, dz = ddz / rr, d2 = dx * dx + dy * dy + dz * dz; if (d2 < 1.3) white = Math.max(white, 1 - Math.sqrt(d2) / 1.14);
+    const S = CLOUD_S, ox = cloudMesh.position.x, oz = cloudMesh.position.z, cells = cloudMesh.userData.cells, frac = cloudMesh.userData.total ? cloudMesh.userData.cnt / cloudMesh.userData.total : 0;
+    updateCloudCells(cp, ox, lowAlt, oz);
+    if (cp.y > lowAlt - 60 && cp.y < lowAlt + 900) {   // dentro da base do cúmulo: voo por instrumentos (só testa as células onde a câmera está)
+      for (const c of cells) {
+        let ddx = cp.x - (ox + c.x * S), ddz = cp.z - (oz + c.z * S); ddx -= CLOUD_PER * Math.round(ddx / CLOUD_PER); ddz -= CLOUD_PER * Math.round(ddz / CLOUD_PER);
+        const rc = c.r * S; if (ddx * ddx + ddz * ddz > rc * rc * 1.1) continue;
+        for (let ci = 0, cn = Math.ceil(frac * c.n); ci < cn; ci++) {
+          const [x, y, z, s] = c.puffs[ci], rr = s * S, dy = (cp.y - (lowAlt + y * S)) / (rr * 0.6); if (dy > 1.2 || dy < -1.2) continue;
+          let px = cp.x - (ox + x * S), pz = cp.z - (oz + z * S); px -= CLOUD_PER * Math.round(px / CLOUD_PER); pz -= CLOUD_PER * Math.round(pz / CLOUD_PER);
+          const dx = px / rr, dz = pz / rr, d2 = dx * dx + dy * dy + dz * dz; if (d2 < 1.3) white = Math.max(white, 1 - Math.sqrt(d2) / 1.14);
+        }
       }
     }
   }
   const sunI = clamp(sun.intensity / 3.2, 0.07, 1.1), dark = clamp(wx.cover * 0.3 + wx.rain * 0.5, 0, 0.75), alts = { low: lowAlt, mid: midAlt, high: highAlt };
   for (const d of DECKS) {
-    const u = d.u; d.alt = alts[d.k]; d.mesh.visible = !(qual === 'low' && d.k === 'mid');
+    const u = d.u; d.alt = alts[d.k]; d.mesh.visible = !(qual === 'low' && d.k === 'mid') && wx[d.k] > 0.012;   // camada sem cobertura nem é desenhada
     d.mesh.position.set(cp.x, d.alt, cp.z); u.uAlt.value = d.alt; u.uCover.value = wx[d.k]; u.uDark.value = d.k === 'high' ? 0 : dark;
     u.uSunDir.value.copy(lightDir); u.uSunCol.value.copy(sun.color).multiplyScalar(sunI); u.uAmb.value.copy(skyHor).multiplyScalar(0.55); u.uHor.value.copy(skyHor);
     if (!d.cirrus) { const dyc = Math.abs(cp.y - d.alt), half = d.band * 0.5; if (dyc < half) white = Math.max(white, Math.pow(wx[d.k], 1.4) * 0.9 * (1 - dyc / half)); }   // dentro da camada: voo por instrumentos
   }
-  const op = (clamp(white, 0, 1) * 0.92).toFixed(3); if ($('cloudfx').style.opacity !== op) $('cloudfx').style.opacity = op;
+  const op = (clamp(white, 0, 1) * 0.92).toFixed(3); if (op !== cloudFxOp) { cloudFxOp = op; (cloudFxEl || (cloudFxEl = $('cloudfx'))).style.opacity = op; }
 }
 // meteorologia real (weather.js → Open-Meteo)
 let wxLive = null;
@@ -102,8 +111,8 @@ function updateRain(dt, cp) {   // gotas no referencial do avião: riscam na dir
   const vx = -P.vel.x, vy = -9 - P.vel.y, vz = -P.vel.z; let sl = Math.hypot(vx, vy, vz) * 0.03; const k = sl > 6 ? 6 / sl : 1; sl = 0.03 * k;
   rain.l.material.opacity = 0.12 + 0.3 * ra; rain.g.setDrawRange(0, n * 2);
   for (let i = 0; i < n; i++) {
-    for (let a = 0; a < 3; a++) {
-      let v = o[i * 3 + a] + [vx, vy, vz][a] * dt; if (v > B) v -= 2 * B; else if (v < -B) v += 2 * B; o[i * 3 + a] = v;
+    for (let a = 0; a < 3; a++) {   // OTIMIZAÇÃO: sem criar um array [vx,vy,vz] por gota e por eixo (6.600 alocações/quadro na chuva forte)
+      let v = o[i * 3 + a] + (a === 0 ? vx : a === 1 ? vy : vz) * dt; if (v > B) v -= 2 * B; else if (v < -B) v += 2 * B; o[i * 3 + a] = v;
     }
     const x = cp.x + o[i * 3], y = cp.y + o[i * 3 + 1], z = cp.z + o[i * 3 + 2];
     p[i * 6] = x; p[i * 6 + 1] = y; p[i * 6 + 2] = z; p[i * 6 + 3] = x - vx * sl; p[i * 6 + 4] = y - vy * sl; p[i * 6 + 5] = z - vz * sl;

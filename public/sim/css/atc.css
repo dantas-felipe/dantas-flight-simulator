@@ -1,22 +1,47 @@
-/* DFS ATC RADIO — painel compacto integrado ao HUD */
-#dfsAtcPanel{pointer-events:auto!important;touch-action:pan-y;position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:2147483000;isolation:isolate;width:min(390px,calc(100vw - 28px));display:none;overflow:hidden;border:1px solid rgba(111,184,230,.38);border-radius:17px;background:linear-gradient(155deg,rgba(9,23,37,.98),rgba(4,12,22,.99));color:#eaf4ff;font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 18px 55px #000b;backdrop-filter:blur(16px)}
-#dfsAtcPanel.open{display:block}
-.dfs-atc-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;background:linear-gradient(90deg,#123b58,#10283d);border-bottom:1px solid #ffffff18}
-.dfs-atc-head div{display:grid;gap:2px}.dfs-atc-head small{font-size:9px;letter-spacing:.18em;color:#8db9d7}.dfs-atc-head strong{font-size:18px;letter-spacing:.14em}
+/* DFS ATC RADIO — painel integrado ao HUD (sintonia, legenda, cotejamento, pedidos por botão, microfone) */
+#dfsAtcPanel{pointer-events:auto!important;touch-action:pan-y;position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:2147483000;isolation:isolate;width:min(430px,calc(100vw - 28px));display:none;overflow:hidden;border:1px solid rgba(111,184,230,.38);border-radius:17px;background:linear-gradient(155deg,rgba(9,23,37,.98),rgba(4,12,22,.99));color:#eaf4ff;font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 18px 55px #000b;backdrop-filter:blur(16px)}
+#dfsAtcPanel.open{display:flex;flex-direction:column;max-height:calc(100vh - 92px - env(safe-area-inset-bottom));max-height:calc(100dvh - 92px - env(safe-area-inset-bottom))}
+#dfsAtcPanel.emergency{border-color:#ef5461;box-shadow:0 18px 55px #000b,0 0 0 2px #ef546155}
+#dfsAtcPanel.emergency .dfs-atc-head{background:linear-gradient(90deg,#6e1f2b,#3d121b)}
+.dfs-atc-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:11px 16px;background:linear-gradient(90deg,#123b58,#10283d);border-bottom:1px solid #ffffff18}
+.dfs-atc-head div{display:grid;gap:2px}.dfs-atc-head small{font-size:9px;letter-spacing:.18em;color:#8db9d7}.dfs-atc-head strong{font-size:17px;letter-spacing:.14em}
 #dfsAtcClose{width:38px;height:38px;border:1px solid #ffffff35;border-radius:11px;background:#ffffff12;color:white;font-size:27px;line-height:1}
-.dfs-atc-content{padding:14px;display:grid;gap:13px}
-.dfs-atc-status{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.dfs-atc-status span{font-weight:900;color:#7dd3fc;letter-spacing:.08em}.dfs-atc-status b{font:700 13px ui-monospace,monospace;color:#bde7ff}.dfs-atc-status i{margin-left:auto;font-size:9px;font-style:normal;color:#92a9ba;letter-spacing:.1em}
+.dfs-atc-content{padding:12px;display:grid;gap:10px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.dfs-atc-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dfs-atc-status span{font-weight:900;color:#7dd3fc;letter-spacing:.08em}.dfs-atc-status b{font:700 13px ui-monospace,monospace;color:#bde7ff}
+.dfs-atc-status em{font-style:normal;font:700 10px ui-monospace,monospace;color:#a6d5b6;border:1px solid #a6d5b644;border-radius:6px;padding:1px 6px;letter-spacing:.06em}
+.dfs-atc-status i{margin-left:auto;font-size:9px;font-style:normal;color:#92a9ba;letter-spacing:.1em;text-align:right}
 .dfs-atc-channels{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:7px}
-.dfs-atc-channels button{min-height:43px;border:1px solid #ffffff25;border-radius:10px;background:#ffffff0b;color:#c9ddeb;font-size:11px;font-weight:850;letter-spacing:.04em}
+.dfs-atc-channels button{min-height:43px;border:1px solid #ffffff25;border-radius:10px;background:#ffffff0b;color:#c9ddeb;font-size:11px;font-weight:850;letter-spacing:.04em;display:grid;align-content:center;gap:1px}
+.dfs-atc-channels button small{font:600 9px ui-monospace,monospace;color:#8fb3c9;letter-spacing:.04em}
 .dfs-atc-channels button.selected{border-color:#63bce9;background:#145071;color:#fff;box-shadow:inset 0 0 0 1px #63bce955}
+.dfs-atc-channels button.suggest:not(.selected){border-color:#f4c95d;color:#ffe9a8;animation:dfsAtcBlink 1.1s infinite}
+.dfs-atc-log{height:112px;overflow-y:auto;border:1px solid #ffffff14;border-radius:10px;background:#02070dcc;padding:6px 8px;font-size:12px;line-height:1.35;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin}
+.dfs-atc-log p{margin:0}.dfs-atc-log time{font:9px ui-monospace,monospace;color:#5f7c91;margin-right:5px}.dfs-atc-log b{font-size:10px;letter-spacing:.06em;margin-right:3px}
+.dfs-atc-log p.atc b{color:#7dd3fc}.dfs-atc-log p.atc{color:#e4f3ff}.dfs-atc-log p.pilot b{color:#f4c95d}.dfs-atc-log p.pilot{color:#d9d3b8}.dfs-atc-log p.sys{color:#7f99ab;font-size:11px}
+.dfs-atc-rb{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #f4c95d77;background:#3a2f0e88;border-radius:10px;padding:7px 9px}
+.dfs-atc-rb[hidden]{display:none}.dfs-atc-rb div{display:grid;gap:1px;min-width:0}.dfs-atc-rb small{font-size:9px;letter-spacing:.14em;color:#f4c95d}.dfs-atc-rb span{font-size:12px;color:#ffeab5;word-break:break-word}
+.dfs-atc-rb button{flex:none;min-height:42px;padding:0 14px;border:1px solid #f4c95d;border-radius:10px;background:#7a5d12;color:#fff;font-weight:900;letter-spacing:.06em;animation:dfsAtcBlink 1.4s infinite}
+.dfs-atc-sect{font-size:9px;letter-spacing:.16em;color:#7fa7c0;font-weight:800;border-bottom:1px solid #ffffff12;padding-bottom:3px}
+.dfs-atc-reqs,.dfs-atc-gen{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dfs-atc-reqs .sub{grid-column:1/-1;font-size:9px;letter-spacing:.14em;color:#6f93aa;margin-top:2px}
+.dfs-atc-reqs p.sys{grid-column:1/-1;margin:0;color:#7f99ab;font-size:12px}
+.dfs-atc-reqs button,.dfs-atc-gen button{min-height:40px;padding:4px 8px;border:1px solid #ffffff25;border-radius:10px;background:#ffffff0d;color:#d5e6f3;font-size:12px;font-weight:750;line-height:1.15}
+.dfs-atc-reqs button.rec{border-color:#59c58a;background:#12432f;color:#e4fff0;box-shadow:inset 0 0 0 1px #59c58a55}
+.dfs-atc-gen{grid-template-columns:repeat(3,1fr)}.dfs-atc-gen button{min-height:34px;font-size:11px;color:#b8cfde}
+.dfs-atc-gen button.emerg,.dfs-atc-reqs button.emerg{border-color:#ef5461aa;background:#4a1620;color:#ffd7db;font-weight:900}
+.dfs-atc-gen button.rec{border-color:#59c58a;background:#12432f;color:#e4fff0}
 .dfs-atc-controls{display:grid;grid-template-columns:1fr 48px;gap:8px}
-.dfs-atc-mic,.dfs-atc-stop{border:1px solid #4e9ec7;border-radius:11px;background:linear-gradient(135deg,#15557a,#12344e);color:white;font-weight:850;letter-spacing:.06em;min-height:54px}
+.dfs-atc-mic,.dfs-atc-stop{border:1px solid #4e9ec7;border-radius:11px;background:linear-gradient(135deg,#15557a,#12344e);color:white;font-weight:850;letter-spacing:.06em;min-height:48px}
 .dfs-atc-mic.listening{background:linear-gradient(135deg,#8c2933,#511a26);border-color:#ed7781;animation:dfsAtcPulse 1s infinite}
 .dfs-atc-stop{background:#293746;border-color:#ffffff25;font-size:18px}
+.dfs-atc-opts{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:11px;color:#a9c0d0}
+.dfs-atc-opts label{display:flex;align-items:center;gap:4px;cursor:pointer}.dfs-atc-opts input{accent-color:#3fa7d6;width:15px;height:15px}
 .dfs-atc-hint{margin:0;color:#9eb4c5;font-size:11px;text-align:center}
 .dfs-atc-disclaimer{color:#607e94;font-size:8px;letter-spacing:.07em;text-align:center}
 @keyframes dfsAtcPulse{50%{filter:brightness(1.4);box-shadow:0 0 0 4px #e34b5b22}}
-@media(max-width:600px){#dfsAtcPanel{right:9px;bottom:calc(70px + env(safe-area-inset-bottom));width:min(370px,calc(100vw - 18px))}.dfs-atc-content{padding:11px;gap:10px}.dfs-atc-channels button{font-size:10px}}
+@keyframes dfsAtcBlink{50%{filter:brightness(1.45)}}
+@media(max-width:600px){#dfsAtcPanel{right:9px;bottom:calc(70px + env(safe-area-inset-bottom));width:min(400px,calc(100vw - 18px))}.dfs-atc-content{padding:10px;gap:8px}.dfs-atc-channels button{font-size:10px}.dfs-atc-log{height:84px}}
+@media(max-height:520px){#dfsAtcPanel{bottom:calc(8px + env(safe-area-inset-bottom))}#dfsAtcPanel.open{max-height:calc(100vh - 16px - env(safe-area-inset-bottom));max-height:calc(100dvh - 16px - env(safe-area-inset-bottom))}.dfs-atc-head{padding:6px 12px}.dfs-atc-log{height:64px}.dfs-atc-hint,.dfs-atc-disclaimer{display:none}}
 
 /* Proteção contra HUD/canvas do simulador capturando toques do rádio */
 #dfsAtcPanel, #dfsAtcPanel *{pointer-events:auto!important}

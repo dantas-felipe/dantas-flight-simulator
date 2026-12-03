@@ -7,7 +7,9 @@ let mouseFly = false;
 const mouse = { x: 0, y: 0, rdown: false, lastX: 0, lastY: 0 };
 const look = { yaw: 0, pitch: 0 };
 function readInput() {
-  const k = (c) => (keys.has(c) ? 1 : 0);
+  const I = window.DFS_INPUT || {};   // ajustes de controles (configuracoes.js): dispositivos ativos, sensibilidade, zona morta, eixo invertido
+  const useKb = I.kb !== false, useMouse = I.mouse !== false, usePad = I.pad !== false, useTouch = I.touch !== false, inv = I.invert ? -1 : 1;
+  const k = (c) => (useKb && keys.has(c) ? 1 : 0);
   let pitch = k('ArrowDown') - k('ArrowUp');
   let roll = (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft'));
   let yaw = k('KeyE') - k('KeyQ');
@@ -19,20 +21,21 @@ function readInput() {
   }
   let thr = k('KeyW') - k('KeyS'), thrAbs = null, analog = false;
   let brake = k('Space') || (k('KeyS') && P.thr <= 0.001) ? 1 : 0;
-  if (mouseFly) {
-    const dz = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.04) / 0.96;
-    pitch = clamp(pitch + dz(mouse.y) * 1.3, -1, 1); roll = clamp(roll + dz(mouse.x) * 1.3, -1, 1); analog = !keys.size || analog;
+  if (mouseFly && useMouse) {
+    const dz = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.04) / 0.96, g = 1.3 * (I.sens || 1);
+    pitch = clamp(pitch + dz(mouse.y) * g * inv, -1, 1); roll = clamp(roll + dz(mouse.x) * g, -1, 1); analog = !keys.size || analog;
     if (!k('ArrowDown') && !k('ArrowUp') && !k('KeyA') && !k('KeyD') && !k('ArrowLeft') && !k('ArrowRight')) analog = true;
   }
   const T = window.DFS_TOUCH;   // controles de toque (celular)
-  if (T) {
-    if (T.pitch || T.roll || T.yaw) { pitch = clamp(pitch + T.pitch, -1, 1); roll = clamp(roll + T.roll, -1, 1); yaw = clamp(yaw + T.yaw, -1, 1); analog = true; }
+  if (T && useTouch) {
+    if (T.pitch || T.roll || T.yaw) { pitch = clamp(pitch + T.pitch * inv, -1, 1); roll = clamp(roll + T.roll, -1, 1); yaw = clamp(yaw + T.yaw, -1, 1); analog = true; }
     if (T.thr !== null) thrAbs = T.thr;
   }
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
+  const gp = usePad && navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
   if (gp) {
-    const ax = (i) => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.08 ? 0 : (v - Math.sign(v) * 0.08) / 0.92; };
-    if (Math.abs(ax(0)) + Math.abs(ax(1)) + Math.abs(ax(2)) > 0.01) { roll = ax(0); pitch = ax(1); yaw = ax(2); analog = true; }
+    const dzp = I.dead === undefined ? 0.08 : I.dead;
+    const ax = (i) => { const v = gp.axes[i] || 0; return Math.abs(v) < dzp ? 0 : (v - Math.sign(v) * dzp) / (1 - dzp); };
+    if (Math.abs(ax(0)) + Math.abs(ax(1)) + Math.abs(ax(2)) > 0.01) { roll = ax(0); pitch = ax(1) * inv; yaw = ax(2); analog = true; }
     const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0;
     if (rt > 0.05 || lt > 0.05) thr += rt - lt;
     if (gp.buttons[0]?.pressed) brake = 1;
@@ -51,7 +54,7 @@ const MAP_RANGES = [3000, 8000, 18000];
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
   if (state === 'menu') {
-    if (!$('settings').classList.contains('hidden')) { if (e.code === 'Escape') $('settings').classList.add('hidden'); return; }
+    if (!$('settings').classList.contains('hidden')) { if (e.code === 'Escape' && window.DFS_SET) window.DFS_SET.close(); return; }
     if (sel.open) { selKey(e); return; }
     if ((e.code === 'Enter' || e.code === 'Space') && !$('startBtn').disabled) selOpen(); return;
   }
@@ -72,6 +75,7 @@ addEventListener('keydown', (e) => {
     case 'KeyI': toggleEngine(); break;
     case 'KeyF': if (P.flapSel < 3) { P.flapSel++; toast(`Flaps ${AC.FLAPS[P.flapSel]}°`); } break;
     case 'KeyG': if (P.flapSel > 0) { P.flapSel--; toast(`Flaps ${AC.FLAPS[P.flapSel]}°`); } break;
+    case 'KeyX': if (window.DFS_GEAR) DFS_GEAR.toggle(); break;
     case 'KeyB': if (FUEL.busy()) { toast('Aguarde o fim do abastecimento'); break; } P.parking = !P.parking; toast(P.parking ? 'Freio de estacionamento ACIONADO' : 'Freio de estacionamento solto'); break;
     case 'KeyR': respawn(); break;
     case 'KeyN': mapZoom = (mapZoom + 1) % MAP_RANGES.length; break;
@@ -82,6 +86,7 @@ addEventListener('keydown', (e) => {
     case 'KeyV': mapOn = !mapOn; toast(mapOn ? 'Mapa ligado' : 'Mapa desligado'); break;
     case 'KeyZ': look.yaw = 0; look.pitch = 0; break;
     case 'KeyM':
+      if (window.DFS_INPUT && window.DFS_INPUT.mouse === false) { toast('Mouse desligado em Configurações › Controles'); break; }
       mouseFly = !mouseFly; $('cross').style.display = $('center').style.display = mouseFly ? 'block' : 'none';
       toast(mouseFly ? 'Manche no mouse LIGADO (mouse abaixo do centro = puxa)' : 'Manche no mouse desligado'); break;
     case 'KeyO': Sound.on = !Sound.on; toast(Sound.on ? 'Som ligado' : 'Som desligado'); break;
@@ -246,12 +251,10 @@ $('selBack').addEventListener('click', selBack);
 document.querySelectorAll('.sel-tab').forEach((b) => b.addEventListener('click', () => { if (+b.dataset.step !== sel.step) selShow(+b.dataset.step); }));
 
 /* ---- tela inicial: configurações e perfil do piloto (horas voadas salvas no aparelho) ---- */
-$('settingsBtn').addEventListener('click', () => $('settings').classList.remove('hidden'));
-$('settingsClose').addEventListener('click', () => $('settings').classList.add('hidden'));
+$('settingsBtn').addEventListener('click', () => window.DFS_SET && window.DFS_SET.open('menu'));   // janela montada em js/interface/configuracoes.js
 /* controles (ajuda) também podem ser vistos no menu inicial; toque em qualquer ponto fecha */
 $('hmHelp').addEventListener('click', () => { $('help').classList.add('mh'); $('help').classList.remove('hidden'); });
 $('help').addEventListener('click', () => { if (state === 'menu') { $('help').classList.add('hidden'); $('help').classList.remove('mh'); } });
-$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').classList.add('hidden'); });
 const prof = { hours: 0, t: 0 };
 try { prof.hours = Math.max(0, parseFloat(localStorage.getItem('dfs_hours')) || 0); } catch (e) { /* sem armazenamento */ }
 const fmtHours = (h) => h.toFixed(1).replace('.', ',');
@@ -290,6 +293,7 @@ const KEYS = [
   ['Gamepad', 'Analógicos = manche/leme · gatilhos = potência'],
   ['<kbd>V</kbd> · <kbd>N</kbd>', 'Mostrar/ocultar o mapa · zoom do mapa'],
   ['<kbd>U</kbd>', 'Esconder painéis (o mapa continua)'],
+  ['<kbd>X</kbd>', 'Trem de pouso: recolher/estender (Meridian; limite de operação 129 kt)'],
   ['<kbd>L</kbd>', 'Farol de pouso (beacon e navegação: menu SYSTEMS › LUZES; o beacon liga sozinho na partida)'],
   ['<kbd>J</kbd>', 'Diagnóstico de desempenho (FPS, chamadas, memória)'],
   ['<kbd>Y</kbd>', 'Qualidade gráfica: baixa / média / alta'],

@@ -21,4 +21,19 @@ waterNormal.repeat.set(WATER_SIZE / WATER_TILE, WATER_SIZE / WATER_TILE);
 const ocean = new THREE.Mesh(new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE).rotateX(-Math.PI / 2),
   new THREE.MeshStandardMaterial({ color: 0x1d5f80, roughness: 0.08, metalness: 0.1, normalMap: waterNormal, normalScale: new THREE.Vector2(0.4, 0.4), transparent: true, opacity: 0.86 }));
 ocean.receiveShadow = true; scene.add(ocean);
+function realisticWater(mat, tint) {   // 2ª camada de ondas (quebra a repetição) + opacidade por Fresnel + tom mais claro no raso
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps
+      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+        `vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+		vec3 mapN2 = texture2D( normalMap, vNormalMapUv * 2.31 + vec2(0.37, 0.11) ).xyz * 2.0 - 1.0;
+		mapN = normalize(vec3(mapN.xy + mapN2.xy * 0.75, mapN.z));`))
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        { float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(normal)), 0.0, 1.0), 3.0);
+          gl_FragColor.a = clamp(mix(gl_FragColor.a * 0.9, 0.99, fr), 0.0, 1.0); }`);
+  };
+  return mat;
+}
+realisticWater(ocean.material);
 const inlandMat = new THREE.MeshStandardMaterial({ color: 0x2a5a63, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+realisticWater(inlandMat);

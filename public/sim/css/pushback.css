@@ -1,0 +1,20 @@
+/* Tela de pushback: reaproveita o visual da tela de abastecimento (.fd, .fd-*) e das janelas de embarque/carga (.gs, .gs-*) */
+  .pb .pb-cols { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 20px; align-items: stretch; }
+  .pb .pb-prev { position: relative; margin-top: 16px; min-height: 200px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); overflow: hidden; }
+  .pb .pb-prev canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .pb .pb-prev small { position: absolute; left: 10px; top: 8px; z-index: 1; font-size: 10px; letter-spacing: .12em; color: var(--dim); pointer-events: none; }
+  .pb .fd-pre { grid-template-columns: repeat(5, 1fr); }
+  .pb .fd-pre + .fd-pre { margin-top: 8px; }
+  .pb .fd-l + .fd-row, .pb .fd-pre + .fd-l { margin-top: 0; }
+  .pb .pb-sec { margin-top: 14px; }
+  .pb .fd-n b.pb-w { font-size: 36px; }
+  .pb .fd-st b.pb-ok { color: #47e08a; } .pb .fd-st b.pb-no { color: #ff5a4e; }
+
+  /* barra de progresso do pushback (igual à barra do embarque/carga) */
+  #pbBar { position: absolute; top: 14px; right: calc(24px + 210px * var(--s)); width: 340px; padding: 10px 40px 10px 14px; display: none; pointer-events: auto; background: rgba(14,20,36,.92); border: 1px solid rgba(255,255,255,.1); border-left: 4px solid #ffcf4a; border-radius: 12px; }
+  #pbT2 { font-size: 14px; font-weight: 700; } .pb-bk { height: 5px; margin-top: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; } .pb-bk i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffb020, #ffe08a); }
+  #pbBX { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 8px; font-size: 16px; color: #dbe6f5; background: rgba(255,255,255,.08); cursor: pointer; }
+  .is-touch #pbBar { top: 8px; right: calc(24px + 170px * var(--s)); width: 260px; }
+
+  @media (max-width: 640px) { .pb .pb-cols { grid-template-columns: 1fr; gap: 0; } .pb .pb-prev { min-height: 150px; } }
+  @media (max-height: 520px) { .pb .pb-sec { margin-top: 8px; } .pb .fd-n b.pb-w { font-size: 26px; } .pb .pb-prev { min-height: 150px; margin-top: 10px; } .pb .fd-pre + .fd-pre { margin-top: 6px; } }

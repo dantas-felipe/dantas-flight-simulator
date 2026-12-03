@@ -126,16 +126,16 @@
     for (const a of list) {
       if (Math.abs(a.lat - lat0) > 0.2 || Math.abs(a.lon - lon0) > 0.2 / cos0) continue;
       const [x, z] = toXZ(a.lat, a.lon); if (Math.abs(x) > HALF - 600 || Math.abs(z) > HALF - 600 || a.len < 250) continue;
-      const big = a.len > 2800 ? 2 : a.len > 1800 ? 1 : 0, tw = [12, 15, 23][big], sep = [60, 168, 180][big], wid = Math.max(a.wid, [15, 30, 45][big]), isC = a.code === code;
+      const isC = a.code === code;   // dimensões da pista = as reais (OurAirports → ajustadas à pista do OSM por osmAlign); nada de tamanhos "padrão" por categoria
       airports.push({
-        name: a.name, code: a.code, x: +x.toFixed(1), z: +z.toFixed(1), hdg: +a.hdg.toFixed(2), len: Math.round(a.len), wid: Math.round(wid), elev: +hAt(x, z).toFixed(1),
-        main: isC, real: false, numA: a.numA, numB: a.numB, tw, off: sep - wid / 2 - 0.5 + tw / 2, apD: isC ? [40, 80, 120][big] : [24, 50, 90][big], apL: isC ? [320, 350, 550][big] : [80, 200, 400][big],
+        name: a.name, code: a.code, x: +x.toFixed(1), z: +z.toFixed(1), hdg: +a.hdg.toFixed(2), len: Math.round(a.len), wid: Math.round(a.wid), elev: +hAt(x, z).toFixed(1),
+        main: isC, real: false, numA: a.numA, numB: a.numB, tw: 0, off: 0, apD: 0, apL: 0,   // taxiways/pátios: só os do OSM (DFS_OSM.attachAll); sem dados, nada é desenhado
       });
     }
-    if (window.DFS_OSM && airports.length) {   // traçado real (OpenStreetMap): taxiways, pátios, prédios e vagas; sem dados fica o gerador padrão
+    if (window.DFS_OSM && airports.length) {   // traçado real (OpenStreetMap): taxiways, pátios, prédios e vagas; sem dados, só a pista real é desenhada (nada é inventado)
       try { prog(0.98, 'Traçado real dos aeroportos…'); const dLa = HALF / 111320, dLo = dLa / cos0; await window.DFS_OSM.attachAll(airports, toXZ, { s: lat0 - dLa, w: lon0 - dLo, n: lat0 + dLa, e: lon0 + dLo }); if (typeof osmAlign === 'function') osmAlign(airports, hAt); } catch (e) { console.warn('[osm] sem traçado real nesta região:', e && e.message); }
     }
-    if (!airports.length) airports.push({ name: 'Sem aeródromo', code: '----', x: HALF - 900, z: HALF - 900, hdg: 0, len: 2, wid: 2, elev: +hAt(HALF - 900, HALF - 900).toFixed(1), main: false, real: false, numA: '', numB: '', tw: 12, off: 51.5, apD: 2, apL: 2 });
+    if (!airports.length) airports.push({ name: 'Sem aeródromo', code: '----', x: HALF - 900, z: HALF - 900, hdg: 0, len: 2, wid: 2, elev: +hAt(HALF - 900, HALF - 900).toFixed(1), main: false, real: false, numA: '', numB: '', tw: 0, off: 0, apD: 0, apL: 0 });   // marcador técnico: o jogo exige ao menos 1 aeródromo; não é desenhado nem selecionável como aeroporto real
     const world = { world: WORLD, n: N, h0, h1, waterN: 512, sea: 0.0, airports, villages: [], lakes: [], rivers: [], origin: { lat: lat0, lon: lon0 } };
     prog(1, 'Região pronta');
     return { code, origin: { lat: lat0, lon: lon0 }, blobs: [new Blob([JSON.stringify(world)], { type: 'application/json' }), hBlob, wBlob, cBlob] };

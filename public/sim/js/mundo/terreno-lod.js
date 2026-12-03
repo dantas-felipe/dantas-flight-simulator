@@ -38,7 +38,29 @@ function makeTerrainMaterial(colorTex) {
         float f1 = 1.0 - smoothstep(400.0, 3500.0, dCam);
         float f2 = 1.0 - smoothstep(20.0, 260.0, dCam);
         diffuseColor.rgb *= mix(1.0, 0.70 + 0.60 * d1, 0.55 * f1) * mix(1.0, 0.78 + 0.44 * d2, 0.55 * f2);
-        /*DFST_OVERLAY*/`);
+        /*DFST_OVERLAY*/`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          // micro-relevo: o ruído de detalhe também perturba a normal (grama, terra, pedras) perto da aeronave
+          float fb = 1.0 - smoothstep(12.0, 220.0, dCam);
+          if (fb > 0.002) {
+            vec2 uvb = vWPos.xz / 7.0; float e = 0.012;
+            float gx = texture2D(uDetail, uvb + vec2(e, 0.0)).g - texture2D(uDetail, uvb - vec2(e, 0.0)).g;
+            float gz = texture2D(uDetail, uvb + vec2(0.0, e)).g - texture2D(uDetail, uvb - vec2(0.0, e)).g;
+            normal = normalize(normal + (viewMatrix * vec4(gx, 0.0, gz, 0.0)).xyz * 2.6 * fb);
+          }
+          // encostas íngremes ficam mais secas/rochosas e escuras; planícies mantêm a ortofoto
+          vec3 wN = inverseTransformDirection(normal, viewMatrix);
+          float slope = 1.0 - clamp(wN.y, 0.0, 1.0);
+          float rockM = smoothstep(0.10, 0.34, slope);
+          float lm = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          vec3 rock = mix(vec3(lm), vec3(0.50, 0.43, 0.35), 0.55) * (0.78 + 0.30 * d1);
+          diffuseColor.rgb = mix(diffuseColor.rgb, rock, rockM * 0.45);
+          // gradação leve: mais saturação e contraste (as ortofotos chegam lavadas)
+          float lg = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(vec3(lg), diffuseColor.rgb, 1.14);
+          diffuseColor.rgb = clamp((diffuseColor.rgb - 0.5) * 1.07 + 0.5, 0.0, 1.0);
+        }`);
     if (window.DFST) window.DFST.patch(sh);   // tiles de satélite online (tiles.js)
   };
   return m;
@@ -54,7 +76,8 @@ function buildNode(cx, cz, size) {
   const put = (ii, jj, drop) => {
     const h = hs[(jj + 1) * GW + ii + 1];
     const dx = hs[(jj + 1) * GW + ii + 2] - hs[(jj + 1) * GW + ii], dz = hs[(jj + 2) * GW + ii + 1] - hs[jj * GW + ii + 1];
-    let nx = -dx, ny = 2 * step, nz = -dz; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    let nx = -dx, ny = 1.6 * step, nz = -dz;   // relevo ~25% mais marcado na iluminação (a geometria não muda)
+     const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
     const x = x0 + ii * step, z = z0 + jj * step;
     pos[k * 3] = x - cx; pos[k * 3 + 1] = h - drop; pos[k * 3 + 2] = z - cz;
     nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz;

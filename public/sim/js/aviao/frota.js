@@ -24,11 +24,14 @@ const AIRCRAFT = [
       Pmax: 370000, Tstatic: 5400, propD: 2.0955, propCt0: 0.105, propCtJ: 0.070, propJmax: 1.15,
       vne: 188, vfe1: 168, vfe2: 118, vfeA: 135, burn0: 0.0000087, burn1: 0.0000435,   // VMO 188 KIAS; VFE 10°/20°/36° = 168/135/118; consumo em kg/h preservado (fração do tanque ajustada ao tanque real de 517 kg)
      
-      gear: { L: { k: 92000, c: 7600, maxc: 0.30 }, R: { k: 92000, c: 7600, maxc: 0.30 }, N: { k: 53000, c: 4000, maxc: 0.25 }, T: { k: 106000, c: 8800, maxc: 0.18 } },
+      gear: { L: { k: 92000, c: 7600, maxc: 0.30 }, R: { k: 92000, c: 7600, maxc: 0.30 }, N: { k: 53000, c: 4000, maxc: 0.25 }, T: { k: 106000, c: 8800, maxc: 0.18 },
+        BF: { k: 120000, c: 11000, maxc: 0.34 }, BR: { k: 120000, c: 11000, maxc: 0.34 } },   // BF/BR = fuselagem (pouso de barriga)
       landingDampFactor: 1.90, landingBounceScale: 0.30,
+      // V12.2 — trem retrátil: tempo de curso (s), VLO = limite p/ operar o trem, VLE = limite com o trem estendido (kt), alívio de arrasto com o trem recolhido (ΔCD)
+      gearRetract: { time: 7, vlo: 129, vle: 165, dCD: 0.0045 },
     } },
 ];
-const AV_KEYS = ['root', 'parts', 'base', 'pts', 'gauges', 'interior', 'exterior', 'radius', 'propR', 'lights', 'disc', 'livDims', 'livMeshes'];
+const AV_KEYS = ['root', 'parts', 'base', 'pts', 'gauges', 'interior', 'exterior', 'radius', 'propR', 'lights', 'disc', 'livDims', 'livMeshes', 'gearRig'];
 const acStore = {};   // id -> { gltf, fields } (modelos já montados, mantidos em memória)
 let curAc = null;
 const snapAV = () => { const f = {}; for (const k of AV_KEYS) f[k] = AV[k]; return f; };
@@ -40,9 +43,9 @@ function registerFirstAircraft(id, gltf) {   // o primeiro modelo é montado dir
 async function ensureAircraft(id, onProgress) {   // baixa e monta um modelo sob demanda (o Meridian tem ~22 MB)
   if (acStore[id]) return acStore[id];
   const def = AIRCRAFT.find((a) => a.id === id);
-  const gltf = await new GLTFLoader().loadAsync(def.file, (e) => { if (e.total && onProgress) onProgress(e.loaded / e.total); });
+  const gltf = await (() => { const l = new GLTFLoader(); if (window.MeshoptDecoder) l.setMeshoptDecoder(window.MeshoptDecoder); return l; })().loadAsync(def.file, (e) => { if (e.total && onProgress) onProgress(e.loaded / e.total); });
   const keep = snapAV();
-  Object.assign(AV, { root: new THREE.Group(), parts: {}, base: {}, pts: {}, gauges: {}, interior: [], exterior: [], radius: null, propR: 1, lights: null, disc: null, livDims: null, livMeshes: null });
+  Object.assign(AV, { root: new THREE.Group(), parts: {}, base: {}, pts: {}, gauges: {}, interior: [], exterior: [], radius: null, propR: 1, lights: null, disc: null, livDims: null, livMeshes: null, gearRig: null });
   scene.add(AV.root);
   try { def.setup(gltf); } catch (err) { scene.remove(AV.root); Object.assign(AV, keep); throw err; }
   const entry = acStore[id] = { gltf, fields: snapAV() };
@@ -72,6 +75,33 @@ window.DFS_SPEEDBRAKE = {
     P.sbkSel = on ? 1 : 0; toast('Speed brake ' + (P.sbkSel ? 'estendido' : 'recolhido')); return true;
   },
   toggle() { return this.set(!P.sbkSel); }
+};
+/* TREM RETRÁTIL (V12.2): botão TREM do menu lateral e tecla X. Só existe nas aeronaves cujo perfil declara
+     gearRetract: { time: 7, vlo: 129, vle: 165, dCD: 0.0045 }   // curso (s), VLO/VLE (kt) e alívio de arrasto (ΔCD)
+   Estados: P.gearSel (alavanca: 1 = baixo, 0 = cima) e P.gearPos (posição real 0–1; só há rodas no chão com 1). */
+const gearDownLocked = () => P.gearPos === undefined || P.gearPos >= 0.98;
+window.DFS_GEAR = {
+  available() { return !!AC.gearRetract; },
+  sel() { return P.gearSel !== 0; },
+  pos() { return P.gearPos === undefined ? 1 : P.gearPos; },
+  label() {
+    if (!AC.gearRetract) return 'N/D';
+    const p = this.pos();
+    return p >= 0.98 ? 'DOWN' : p <= 0.02 ? 'UP' : (P.gearSel === 0 ? 'RECOLH.' : 'ESTEND.');
+  },
+  set(on) {
+    const gr = AC.gearRetract;
+    if (!gr) { toast('Esta aeronave tem trem de pouso fixo'); return false; }
+    if (P.crashed) return false;
+    const want = on ? 1 : 0;
+    if ((P.gearSel !== 0 ? 1 : 0) === want) return true;
+    if (!on && P.onGround) { toast('Não é possível recolher o trem com o avião no solo'); return false; }
+    if (on && P.onGround && !gearDownLocked()) { toast('O trem não pode ser estendido no solo'); return false; }
+    const kias = P.ias * KT;
+    if (kias > gr.vlo) { toast(`Velocidade acima do limite de operação do trem (VLO ${gr.vlo} kt)`); return false; }
+    P.gearSel = want; toast(on ? 'Trem de pouso: ESTENDENDO' : 'Trem de pouso: RECOLHENDO'); return true;
+  },
+  toggle() { return this.set(P.gearSel === 0); }
 };
 const wind = new THREE.Vector3();
 let windDir = 120, windKt = 6, gustT = 0;
@@ -126,6 +156,18 @@ function physicsStep(dt) {
   // speed brake: só age se o perfil da aeronave declarar AC.speedBrake; o curso leva AC.speedBrake.time s (padrão 1,5 s)
   const sbTgt = AC.speedBrake && P.sbkSel ? 1 : 0, sbStep = dt / ((AC.speedBrake && AC.speedBrake.time) || 1.5), sb0 = P.sbk || 0;
   P.sbk = clamp(sb0 + clamp(sbTgt - sb0, -sbStep, sbStep), 0, 1);
+  // V12.2 — trem retrátil: curso de 7 s, alertas de trem recolhido na final e de velocidade acima do VLE
+  if (AC.gearRetract) {
+    const gr = AC.gearRetract, g0 = P.gearPos === undefined ? 1 : P.gearPos, gStep = dt / gr.time, gTgt = P.gearSel === 0 ? 0 : 1;
+    P.gearPos = clamp(g0 + clamp(gTgt - g0, -gStep, gStep), 0, 1);
+    P.gearWarnT = Math.max(0, (P.gearWarnT || 0) - dt); P.gearOvT = Math.max(0, (P.gearOvT || 0) - dt);
+    if (P.gearPos < 0.98 && !P.onGround && P.gearWarnT <= 0) {
+      const agl = P.pos.y - surfaceAt(P.pos.x, P.pos.z);
+      if (agl < 150 && agl > 4 && P.vel.y < 0.5 && (P.thr < 0.3 || P.flapSel >= 2)) { toast('⚠ TREM RECOLHIDO — estenda o trem de pouso!', 3); P.gearWarnT = 6; }
+    }
+    if (P.gearPos > 0.02 && P.ias * KT > gr.vle && P.gearOvT <= 0) { toast(`⚠ Velocidade acima do limite com o trem estendido (VLE ${gr.vle} kt)`, 3); P.gearOvT = 10; }
+  } else P.gearPos = 1;
+  const gearLocked = P.gearPos >= 0.98;
   P.brake = raw.brake || (P.parking ? 1 : 0);
   // motor
   if (P.engine === 'starting') { P.starter += dt; if (P.starter > 1.8) { P.engine = 'on'; toast('Motor funcionando — acelere com W'); } }
@@ -259,14 +301,14 @@ function physicsStep(dt) {
     // contribuição praticamente nula no envelope normal de pistão/turboélice.
     const machExcess = Math.max(0, P.mach - (AC.mcrit || 0.68));
     const CDwave = (AC.waveK || 20) * machExcess * machExcess;
-    const CD = Math.max(0, AC.CD0 + flapInterp(AC.dCD, flapDeg) + CDinduced + 0.10 * beta * beta + CDwave + 0.012 * Math.abs(P.de) + (AC.speedBrake ? AC.speedBrake.dCD * (P.sbk || 0) : 0));
+    let CD = Math.max(0, AC.CD0 - (AC.gearRetract ? AC.gearRetract.dCD * (1 - P.gearPos) - 0.004 * 4 * P.gearPos * (1 - P.gearPos) : 0) + flapInterp(AC.dCD, flapDeg) + CDinduced + 0.10 * beta * beta + CDwave + aircraftSeparatedDrag(alpha) + 0.012 * Math.abs(P.de) + (AC.speedBrake ? AC.speedBrake.dCD * (P.sbk || 0) : 0));
     const CY = AC.CYb * beta - AC.CYdr * P.dr;
     // sopro da hélice aumenta a eficácia do leme e do profundor em baixa velocidade
     const qs = Math.max(qbar, 1);
     const ke = (qbar + 0.18 * T / 2.84) / qs, kr = (qbar + 0.45 * T / 2.84) / qs;   // profundor só parcialmente no sopro; leme bem dentro dele
     // O estol reduz amortecimento e autoridade sem inverter o sinal estabilizante.
-    const rollDamping = 1 - 0.82 * P.stallSig;
-    const yawDamping = 1 - 0.58 * P.stallSig;
+    const rollDamping = 1 - 0.55 * P.stallSig;   // V12.1: antes 0,82 — o amortecimento de rolagem quase sumia e o parafuso disparava (500°/s)
+    const yawDamping = 1 - 0.50 * P.stallSig;
     const aileronEffect = 1 - 0.68 * P.stallSig;
     const rudderEffect = 1 - 0.58 * P.stallSig;
     let Cl = AC.Clb * beta + AC.Clp * ph * rollDamping + AC.Clr * rh
@@ -277,7 +319,7 @@ function physicsStep(dt) {
     const tailAlpha = alpha * (1 - downwash) + qh * 2.0;
     const tailEff = clamp((AC.tailQRatio || 0.90) * (1 - 0.10 * P.stallSig), 0.55, 1.0);
     let Cm = aircraftMomentAt(alpha, flapDeg) + AC.Cmq * qh
-      + AC.Cmad * alphaDotHat + AC.Cmde * P.de * ke * tailEff;
+      + AC.Cmad * alphaDotHat + AC.Cmde * P.de * ke * tailEff * (1 - 0.50 * P.stallDepth);   // V12.1: cauda dentro da esteira da asa estolada perde eficácia — o manche todo atrás não segura mais α > 25°
     Cm += (AC.tailLiftCm || -0.62) * tailAlpha * 0.035 * tailEff;
     // Mach tuck: pequeno momento nariz-baixo que cresce apenas no envelope de alta velocidade.
     Cm -= machTuck * Math.max(0, P.mach - (AC.machTuckStart || 0.48));
@@ -296,27 +338,37 @@ function physicsStep(dt) {
     // Somente o C172 recebe nesta versão a nova assimetria/entrada em spin.
     // O Meridian será calibrado separadamente em uma etapa própria.
     if (!isPA46) {
-      const differentialRoll = wingDiff * 0.18;
-      const differentialYaw = -wingDiff * 0.055;
+      /* V12.1 — queda de asa e parafuso recalibrados (testados em ensaio sem interface):
+         • o acoplamento da diferença de sustentação entre as semi-asas era forte demais e se realimentava
+           (derrapagem → asa mais estolada → mais derrapagem), então o C172 saía do estol sozinho, sem pedal;
+         • o parafuso aplicava momentos fixos com o amortecimento quase zerado (~500°/s); agora o momento é proporcional
+           ao estol da asa, o amortecimento tem piso, e o arrasto de parafuso estabiliza a descida (~6.000 ft/min, ~57 kt);
+         • o parafuso só entra com derrapagem/pedal deliberados e sai com pedal contrário + manche à frente. */
+      const differentialRoll = wingDiff * 0.04;
+      const differentialYaw = -wingDiff * 0.01;
       Cl += differentialRoll;
       Cn += differentialYaw;
-      P.wingDrop = clamp(-differentialRoll * 0.90, -0.16, 0.16) * P.stallSig;
+      P.wingDrop = clamp(-differentialRoll * 4.05, -0.16, 0.16) * P.stallSig;   // mantém a mesma escala visual da V11.7
       if (P.stallState > 0.5 && Math.abs(wingDiff) > 0.004) P.stallSign = -Math.sign(wingDiff);
       const yawCue = beta + P.dr * 0.30 + P.w.z * 0.10;
-      const spinDemand = smooth(0.035, 0.16, Math.abs(yawCue)) * smooth(0.055, 0.16, P.stallDepth);
-      if (!P.onGround && P.stallState > 0.5 && spinDemand > 0.10) {
+      const spinDemand = smooth(0.08, 0.22, Math.abs(yawCue)) * smooth(0.055, 0.16, P.stallDepth);
+      const sdirNow = P.spinDir || P.stallSign || 1;
+      const recovering = (P.dr * sdirNow < -0.10 ? 0.5 : 0) + (inp.pitch < -0.05 ? 0.5 : 0);   // pedal contrário + manche à frente
+      if (!P.onGround && P.stallState > 0.5 && spinDemand > 0.10 && recovering < 1) {
         if (P.spinState < 0.05) P.spinDir = Math.sign(yawCue) || P.stallSign || 1;
         P.spinEntry += (spinDemand - P.spinEntry) * Math.min(1, dt * 3.0);
         if (P.spinEntry > 0.32) P.spinState = clamp(P.spinState + dt * 0.65, 0, 1);
       } else {
         P.spinEntry += (0 - P.spinEntry) * Math.min(1, dt * 2.2);
         if (Math.abs(beta) < 0.05 && Math.abs(P.dr) < 0.10 && P.stallDepth < 0.035) P.spinState = Math.max(0, P.spinState - dt * 1.8);
+        else if (recovering >= 1 || P.stallSig < 0.15) P.spinState = Math.max(0, P.spinState - dt * 0.6);   // sai do parafuso ao recuperar ou quando a asa deixa de estolar
       }
       if (P.spinState > 0.01) {
-        const sd = P.spinDir || P.stallSign || 1;
-        Cl += sd * 0.10 * P.spinState;
-        Cn += sd * 0.085 * P.spinState;
-        Cm -= 0.06 * P.spinState * Math.sign(alpha || 1);
+        const sd = P.spinDir || P.stallSign || 1, sw = P.spinState * P.stallSig;   // os momentos só existem enquanto a asa está estolada
+        Cl += sd * 0.07 * sw;
+        Cn += sd * 0.03 * sw;
+        Cm -= 0.06 * sw * Math.sign(alpha || 1);
+        CD += 1.0 * sw;   // arrasto de parafuso (asa separada + rotação + fuselagem de lado)
       }
     } else {
       P.wingDrop = 0; P.spinState = 0; P.spinEntry = 0; P.spinDir = 0;
@@ -370,8 +422,13 @@ function physicsStep(dt) {
   let anyContact = false;
   wModel(_wW).applyQuaternion(P.q);   // velocidade angular no mundo
   _T.set(0, 0, 0);
-  for (const id of ['L', 'R', 'N', 'T']) {
-    const gs = P.gear[id], gp = id === 'L' ? AV.pts.gearL : id === 'R' ? AV.pts.gearR : id === 'N' ? AV.pts.gearN : AV.pts.tail, rad = AV.radius[id] || 0, spec = AC.gear[id];
+  // V12.2 — com o trem recolhido (ou em curso) não há rodas: o avião apoia na fuselagem (BF/BR) e no patim de cauda
+  const gearIds = gearLocked ? ['L', 'R', 'N', 'T'] : ['BF', 'BR', 'T'];
+  for (const k of ['L', 'R', 'N', 'BF', 'BR']) if (P.gear[k] && !gearIds.includes(k)) { P.gear[k].comp = 0; P.gear[k].prev = 0; P.gear[k].contact = false; }
+  for (const id of gearIds) {
+    const gs = P.gear[id], gp = id === 'L' ? AV.pts.gearL : id === 'R' ? AV.pts.gearR : id === 'N' ? AV.pts.gearN : id === 'BF' ? AV.pts.bellyF : id === 'BR' ? AV.pts.bellyR : AV.pts.tail, rad = AV.radius[id] || 0, spec = AC.gear[id];
+    if (!gs || !gp || !spec) continue;
+    const belly = id === 'BF' || id === 'BR';
     _ro.copy(gp).applyQuaternion(P.q);
     const ax = P.pos.x + _ro.x, ay = P.pos.y + _ro.y, az = P.pos.z + _ro.z;
     const hg = heightAt(ax, az), wl = waterAt(ax, az, hg);
@@ -384,10 +441,15 @@ function physicsStep(dt) {
       if (!gs.warned) { toast('⚠ A cauda raspou no chão — nariz alto demais!'); gs.warned = true; }
       if (pen > spec.maxc) { crash('A cauda bateu forte no chão (nariz alto demais).'); return; }
     } else anyContact = true;
-    if (pen > spec.maxc) { crash(id === 'N' ? 'O trem do nariz quebrou — toque com as rodas principais primeiro.' : 'O trem de pouso quebrou com o impacto (pouso duro demais).'); return; }
+    if (belly && !gs.warned) { toast('⚠ POUSO DE BARRIGA — o trem estava recolhido!'); gs.warned = true; }
+    if (pen > spec.maxc) { crash(belly ? 'Impacto forte com o trem recolhido (pouso de barriga).' : id === 'N' ? 'O trem do nariz quebrou — toque com as rodas principais primeiro.' : 'O trem de pouso quebrou com o impacto (pouso duro demais).'); return; }
     _vp.crossVectors(_wW, _ro).add(P.vel);
-    const landingDamp = (P.landingDampT || 0) > 0 ? (AC.landingDampFactor || 1.85) : 1.0;
-    let N = spec.k * pen - spec.c * landingDamp * _vp.y;
+    // V12.1 — amortecedor óleo-pneumático: a compressão amortece mais quanto maior a velocidade (orifício do pino dosador)
+    // e a extensão (recuo) é mais lenta que o rebote de uma mola simples. Isso substitui o antigo "amortecimento extra por
+    // 0,28 s depois do toque" (landingDampT): o toque suave fica macio e o duro absorve mais energia, sem artifício de tempo.
+    const vyc = _vp.y;
+    const cEff = spec.c * (vyc < 0 ? 1 + 0.55 * Math.min(-vyc, 4) : 1.35);
+    let N = spec.k * pen - cEff * vyc;
     if (N < 0) N = 0;
     // direção da roda (a do nariz esterça com os pedais)
     _wf.copy(P.fwd);
@@ -398,12 +460,12 @@ function physicsStep(dt) {
     // V11.9: modelo combinado de pneu — rolamento, frenagem e derrapagem lateral.
     // O freio de estacionamento atua somente enquanto há contato com o solo.
     const parkBrake = P.parking ? 1 : 0;
-    const serviceBrake = id !== 'N' ? clamp(Math.max(P.brake, parkBrake), 0, 1) : 0;
-    const baseRollMu = id === 'T' ? 0.035 : (onRw ? 0.012 : 0.040);
+    const serviceBrake = id !== 'N' && !belly ? clamp(Math.max(P.brake, parkBrake), 0, 1) : 0;
+    const baseRollMu = belly ? (onRw ? 0.32 : 0.55) : id === 'T' ? 0.035 : (onRw ? 0.012 : 0.040);   // fuselagem raspando: atrito de deslizamento
     const brakeMu = onRw ? 0.72 : 0.42;
     const wetFactor = 1 - 0.35 * clamp(wx.rain || 0, 0, 1);
     const muLong = clamp(baseRollMu + serviceBrake * brakeMu * wetFactor, 0, 0.92);
-    const muLat = (onRw ? 0.88 : 0.65) * (1 - 0.20 * clamp(wx.rain || 0, 0, 1));
+    const muLat = belly ? baseRollMu : (onRw ? 0.88 : 0.65) * (1 - 0.20 * clamp(wx.rain || 0, 0, 1));
     // Saturação suave: evita que a roda gere forças infinitas em baixa velocidade
     // e permite uma transição progressiva de rolamento para escorregamento.
     const slipLong = Math.tanh(vl / 0.32);
@@ -433,6 +495,15 @@ function physicsStep(dt) {
     _T.add(_v2.crossVectors(_v1, _v3));
     if (rad > 0) gs.spin = vl / rad;
     if (!contactBefore && P.airT > 0.6) gs.touchV = -P.vel.y;
+  }
+  // V12.2 — hélice no chão com o trem recolhido (o disco passa abaixo da barriga): motor parado
+  if (AC.gearRetract && !gearLocked && !P.propStrike && AV.pts.hub && AV.propR) {
+    _ro.copy(AV.pts.hub).applyQuaternion(P.q);
+    const tx = P.pos.x + _ro.x - P.up.x * AV.propR, ty = P.pos.y + _ro.y - P.up.y * AV.propR, tz = P.pos.z + _ro.z - P.up.z * AV.propR;
+    if (ty < heightAt(tx, tz) + 0.02) {
+      P.propStrike = true; P.engine = 'off'; P.starter = 0;
+      toast('⚠ A hélice bateu no chão! Motor parado.', 5);
+    }
   }
   // V11.10: P.steer já foi calculado antes do contato. Mantemos uma
   // atualização final apenas para garantir coerência visual no frame seguinte.
@@ -467,7 +538,7 @@ function physicsStep(dt) {
     P.airT = 0;
   } else {
     P.airT += dt;
-    if (P.airT > 2) P.gear.T.warned = false;
+    if (P.airT > 2) { P.gear.T.warned = false; if (P.gear.BF) P.gear.BF.warned = P.gear.BR.warned = false; }
     if (P.pos.y - 1.4 - surfaceAt(P.pos.x, P.pos.z) > 12 && P.airT > 2) P.wasFlying = true;
   }
   checkLimits();
@@ -479,14 +550,14 @@ function physicsStep(dt) {
 }
 
 function touchdown() {
-  const sink = Math.max(...['L', 'R', 'N'].map((k) => P.gear[k].touchV || 0));
-  ['L', 'R', 'N'].forEach((k) => (P.gear[k].touchV = 0));
+  const gk = ['L', 'R', 'N', 'BF', 'BR'].filter((k) => P.gear[k]);
+  const sink = Math.max(...gk.map((k) => P.gear[k].touchV || 0));
+  gk.forEach((k) => (P.gear[k].touchV = 0));
   const rw = runwayAt(P.pos.x, P.pos.z);
   const fpm = Math.round(sink * FPM);
-  P.touch = { sink, airport: rw, hard: sink >= 2.6 };
+  P.touch = { sink, airport: rw, hard: sink >= 2.6, belly: !gearDownLocked() };
   // Absorção transitória do trem após o primeiro contato: reduz quique
   // artificial sem alterar a dinâmica normal de voo ou taxi.
-  P.landingDampT = window.DFS_CURRENT_AIRCRAFT === 'pa46' ? 0.32 : 0.28;
   const bounceScale = AC.landingBounceScale || 0.35;
   if (P.vel.y > 0) P.vel.y *= sink > 1.6 ? bounceScale * 0.58 : bounceScale;
   toast(`${sink < 0.8 ? 'Manteiga! Toque perfeito' : sink < 1.6 ? 'Toque suave' : sink < 2.6 ? 'Toque firme' : 'Toque duro'} — ${fpm} ft/min${rw ? '' : ' (fora da pista)'}`);
@@ -494,6 +565,10 @@ function touchdown() {
 }
 function landingComplete(ap) {
   P.wasFlying = false;
+  if (P.touch && P.touch.belly) {   // V12.2: pouso com o trem recolhido não pontua
+    showMsg('POUSO DE BARRIGA', `${ap.name} (${ap.code}) · trem recolhido — sem pontos`, 'Estenda o trem antes de pousar. (R para reiniciar)', 6);
+    P.touch = null; return;
+  }
   const isNew = !ap.visited; ap.visited = true; lastAirport = ap;
   const fpm = Math.round(P.touch.sink * FPM);
   const pts = 250 + (isNew ? 1000 : 0) + Math.max(0, 400 - Math.round(fpm * 0.8));
@@ -587,15 +662,16 @@ function respawn(ap = lastAirport) {
   // as distâncias declaradas são consumidas pelos módulos de navegação/teste.
 
   P.crashed = false; AV.root.visible = true; $('crash').classList.add('hidden');
-  const u = ap.apronU, v = ap.wid / 2 + ap.off + 0.5 + ap.apronD / 2;   // vaga no centro do pátio, nariz na direção da pista
+  const bare = !ap.real && !(typeof osmHas === 'function' && osmHas(ap));   // sem traçado real: não há pátio, nasce na cabeceira
+  const u = bare ? -ap.len / 2 + 20 : ap.apronU, v = bare ? 0 : ap.wid / 2 + ap.off + 0.5 + ap.apronD / 2;   // vaga no centro do pátio, nariz na direção da pista
   P.pos.set(ap.x + ap.fx * u + ap.rx * v, 0, ap.z + ap.fz * u + ap.rz * v);
   P.q.setFromAxisAngle(UP, -ap.h);
   { const sp = typeof osmSpawn === 'function' ? osmSpawn(ap) : null; if (sp) { P.pos.set(sp.x, 0, sp.z); P.q.setFromAxisAngle(UP, -sp.hdg * Math.PI / 180); } }   // vaga real (OSM)
   basis(); placeOnGround();
   P.vel.set(0, 0, 0); P.w.set(0, 0, 0);
-  Object.assign(P, { thr: 0, pf: 0, rpm: 0, engine: 'off', starter: 0, engineState: { rpm:0, cht:20, oilT:20, oilP:0, map:0, ff:0, power:0, torque:0 }, engineData: { map:0, cht:20, oilT:20, oilP:0, fuelFlow:0, power:0, torque:0 }, flapSel: 0, flapDeg: 0, sbkSel: 0, sbk: 0, trim: 0.25, de: 0, da: 0, dr: 0, steer: 0, brake: 0, parking: true,
+  Object.assign(P, { thr: 0, pf: 0, rpm: 0, engine: 'off', starter: 0, engineState: { rpm:0, cht:20, oilT:20, oilP:0, map:0, ff:0, power:0, torque:0 }, engineData: { map:0, cht:20, oilT:20, oilP:0, fuelFlow:0, power:0, torque:0 }, flapSel: 0, flapDeg: 0, sbkSel: 0, sbk: 0, gearSel: 1, gearPos: 1, gearWarnT: 0, gearOvT: 0, propStrike: false, trim: 0.25, de: 0, da: 0, dr: 0, steer: 0, brake: 0, parking: true,
     onGround: true, airT: 0, wasFlying: false, touch: null, stalled: false, fuel: 1, spinState: 0, spinDir: 0, spinEntry: 0, alphaPrev: 0, betaPrev: 0, alphaDot: 0, betaDot: 0, stallState: 0, stallSig: 0, stallDepth: 0, buffet: 0, wingDrop: 0, stallSign: 1, landingDampT: 0, inp: { pitch: 0, roll: 0, yaw: 0 } });
-  for (const k of ['L', 'R', 'N', 'T']) Object.assign(P.gear[k], { comp: 0, prev: 0, spin: 0, contact: false, touchV: 0, warned: false });
+  for (const k of ['L', 'R', 'N', 'T', 'BF', 'BR']) P.gear[k] = Object.assign(P.gear[k] || {}, { comp: 0, prev: 0, spin: 0, contact: false, touchV: 0, warned: false });
   camDir.copy(P.fwd); look.yaw = 0; look.pitch = 0;
   if (window.DFS_AV) DFS_AV.reset();   // sensores reiniciam no novo ponto (evita pico de VSI após o teleporte)
   FX.clear(); hideMsg();
@@ -605,6 +681,7 @@ function toggleEngine() {
   if (FUEL.busy()) return toast('Aguarde o fim do abastecimento');
   if (window.DFS_GS && DFS_GS.busy()) return toast('Aguarde o fim do embarque');
   if (P.crashed) return;
+  if (P.propStrike) return toast('Hélice danificada — reinicie o voo (R)');
   if (P.engine === 'off') { if (P.fuel <= 0) return toast('Sem combustível!'); P.engine = 'starting'; P.starter = 0; toast('Dando partida…'); Sound.starter(); }
   else { P.engine = 'off'; toast('Motor desligado (magnetos OFF)'); }
 }

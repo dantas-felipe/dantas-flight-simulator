@@ -232,6 +232,7 @@ function setupAircraft(gltf) {
   };
   AV.radius = { L: 0.27 * S, R: 0.27 * S, N: 0.27 * S }; AV.propR = 1.15 * S;
   // instrumentos vivos exatamente sobre os mostradores impressos do painel do modelo (posições medidas na textura do painel)
+  const gaugeMeshes = {};
   [['gauge_asi', 0.354, 1.754, 0.092], ['gauge_ai', 0.261, 1.754, 0.092], ['gauge_alt', 0.151, 1.754, 0.092], ['gauge_rpm', 0.054, 1.754, 0.092],
    ['gauge_tc', 0.354, 1.651, 0.092], ['gauge_hdg', 0.258, 1.651, 0.092], ['gauge_vsi', 0.154, 1.651, 0.092],
    ['gauge_fuel', 0.154, 1.545, 0.092], ['gauge_oil', 0.051, 1.545, 0.092], ['gauge_vor', 0.354, 1.54, 0.1]].forEach(([key, x, y, sz]) => {
@@ -240,8 +241,9 @@ function setupAircraft(gltf) {
     const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(sz * S, sz * S), mat);
     m.position.copy(Gp(x, y, 0.765)); AV.root.add(m); AV.interior.push(m);
-    AV.gauges[key] = { cv, ctx: cv.getContext('2d'), tex, mat };
+    AV.gauges[key] = { cv, ctx: cv.getContext('2d'), tex, mat }; gaugeMeshes[key] = m;
   });
+  if (window.DFS_COCKPIT) DFS_COCKPIT.install({ model, root: AV.root, interior: AV.interior, Gp, S, gaugeMeshes });   // painel novo (painel-c172.js); se não carregar, vale o antigo
   buildAircraftLights(Gp(0, 0.9, 2.7));
   LIV.prepare();
 }

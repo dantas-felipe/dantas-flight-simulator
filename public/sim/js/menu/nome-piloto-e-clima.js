@@ -15,8 +15,10 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   /* weather.js chama window.DFS_WX_SET com o clima real; o chip só repete esse dado */
-  var orig, wrapped;
+  var wrapped;
+  /* cada atribuição guarda a SUA função num closure próprio: com uma variável compartilhada, quem encadeava outro wrapper por cima
+     (ex.: atc-world.js) fazia a chamada voltar para si mesma (recursão infinita) e o clima real nunca era aplicado */
   Object.defineProperty(window, 'DFS_WX_SET', { configurable: true,
     get: function () { return wrapped; },
-    set: function (fn) { orig = fn; wrapped = function (d) { try { var w = document.getElementById('hmWx'); if (w && d) w.textContent = d.name + ' • ' + Math.round(d.temp) + '°C'; } catch (e) {} return orig.apply(this, arguments); }; } });
+    set: function (fn) { var inner = fn; wrapped = function (d) { try { var w = document.getElementById('hmWx'); if (w && d) w.textContent = d.name + ' • ' + Math.round(d.temp) + '°C'; } catch (e) {} return inner.apply(this, arguments); }; } });
 })();

@@ -1,0 +1,11 @@
+/* DESEMPENHO EM CELULARES / TABLETS (ponteiro "coarse").
+   Os painéis do HUD ficam sobre o canvas WebGL, que muda a cada quadro; com backdrop-filter o navegador precisa
+   refazer o desfoque (blur) de cada painel a cada quadro, o que custa caro em GPUs móveis.
+   Em telas de toque o desfoque sai e os painéis translúcidos ficam um pouco mais opacos para manter a leitura.
+   Menu inicial e seleção de aeronave (fora do voo) continuam com o visual original. */
+@media (pointer: coarse) {
+  *:not(#start):not(#start *):not(#sel):not(#sel *) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .glass { background: rgba(9, 14, 22, 0.78); }
+  #info { background: linear-gradient(180deg, rgba(9, 14, 22, .86), rgba(9, 14, 22, .72)); }
+  #cityBanner { background: rgba(10, 16, 28, .74) !important; }
+}

@@ -12,7 +12,7 @@ async function init() {
     const [worldBlob, hBlob, wBlob, colorBlob] = region ? region.blobs : await Promise.all([
       fetchBytes('assets/world.json', 'world'), fetchBytes('assets/terrain.png', 'height'), fetchBytes('assets/water.png', 'water'), fetchBytes('assets/terrain_color.jpg', 'color'),
     ]);
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader(); if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
     const acP = loader.loadAsync(window.DFS_ASSETS.cessna172, (e) => e.total && progress('aircraft', e.loaded / e.total));
     const buP = loader.loadAsync('assets/buildings.glb');
     const snP = region ? Promise.resolve(null) : Promise.all([fetch('assets/snru/snru.json').then((r) => r.json()), ...Array.from({ length: 11 }, (_, i) => loader.loadAsync(`assets/snru/models/m${i}.glb`))]).catch((e) => { console.warn('SNRU não carregou', e); return null; });

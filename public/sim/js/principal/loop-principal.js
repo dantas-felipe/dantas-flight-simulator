@@ -7,6 +7,9 @@ dbg.style.cssText = 'position:fixed;left:10px;bottom:56px;z-index:15;padding:6px
 document.body.appendChild(dbg);
 let dbgOn = false, dbgT = 0;
 let last = performance.now(), accum = 0, infoT = 0, gaugeT = 0, hudT = 0, fpsFrames = 0, fpsT = 0, lowFpsT = 0, highFpsT = 0, playT = 0;
+const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches; } catch (e) { return false; } })();
+const TERRAIN_BUDGET = IS_TOUCH ? { run: 2.5, idle: 5 } : { run: 4, idle: 8 };   // ms por quadro para gerar terreno: menor no celular (menos engasgos)
+let menuWarm = 0, startEl = null;
 const PHYS_DT = 1 / 120;   // física a 120 Hz (estável para o trem de pouso e os atuadores)
 function frame(now) { requestAnimationFrame(frame); stepFrame(now); }
 let frameN = 0;
@@ -31,15 +34,21 @@ function stepFrame(now) {
     if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
     if (msgT > 0 && (msgT -= dt) <= 0) hideMsg();
   }
+  TREE_TIME.value = t; TREE_WIND.value = Math.min(1.5, (typeof windKt === 'number' ? windKt : 5) / 12);
   animateAircraft(dt, t);
   updateCamera(dt, t);
   updateRain(running ? dt : 0, camera.position);
-  if ((frameN & 1) === 0) updateTerrain(camera.position, running ? 4 : 8);   // seleção de terreno e árvores em quadros alternados
+  if ((frameN & 1) === 0) updateTerrain(camera.position, running ? TERRAIN_BUDGET.run : TERRAIN_BUDGET.idle);   // seleção de terreno e árvores em quadros alternados
   else updateTrees(camera.position, 1);
   if (window.DFST) window.DFST.update(camera.position, P.vel, camera.position.y - heightAt(camera.position.x, camera.position.z));
   renderer.shadowMap.needsUpdate = (frameN & 1) === 0;
   updateWorldFollow(t);
-  renderer.render(scene, camera);
+  updateHouses(camera.position, dt);
+  // OTIMIZAÇÃO: o menu inicial (#start) é opaco e cobre o canvas; renderizar o mundo inteiro por trás dele só gasta GPU/bateria.
+  // Os 4 primeiros quadros são desenhados normalmente (compila shaders e sobe texturas para o início do voo não engasgar).
+  if (!startEl) startEl = $('start');
+  if (state === 'menu' && menuWarm >= 4 && !startEl.classList.contains('hidden') && !document.hidden) { /* menu opaco por cima: pula o render */ }
+  else { if (state === 'menu') menuWarm++; renderer.render(scene, camera); }
   if (state !== 'menu' && state !== 'loading') {
     const hdg = headingMag(), tgt = targetAirport();
     const showPanel = hudOn && (camMode !== 'cockpit' || !Object.keys(AV.gauges).length);

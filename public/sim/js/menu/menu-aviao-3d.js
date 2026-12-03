@@ -4,6 +4,9 @@
    Se algo falhar, continua o desenho SVG que já está na tela.
    ========================================================================= */
 function startMenuCessna(srcScene) {
+  // OTIMIZAÇÃO: o CSS (index.html) esconde este canvas para sempre (a tela inicial usa o #hmPlane3d); criar o renderizador só gastava um 3º contexto
+  // WebGL com antialias, PMREM e um desenho por quadro invisível. Para reativar, defina window.DFS_MENU_CESSNA_LEGACY = true antes do carregamento.
+  if (!window.DFS_MENU_CESSNA_LEGACY) return;
   const hero = document.querySelector('.hm-hero'); if (!hero || !srcScene) return;
   const model = srcScene.clone(true);   // cópia feita ANTES do setupAircraft mexer no modelo do jogo
   const isGlass = (m) => /glass/i.test((m && m.name) || '');

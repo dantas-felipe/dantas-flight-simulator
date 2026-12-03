@@ -19,6 +19,7 @@ function solarDirection(out, tod) {
     return out.lengthSq() > 0.5;
   } catch (e) { return false; }
 }
+const _fogDir = new THREE.Vector3();
 function updateSky(force = false) {
   if (!solarDirection(sunDir, timeOfDay)) {   // fallback: arco genérico (sem coordenadas do mundo)
     const a = (timeOfDay / 24) * Math.PI * 2 - Math.PI / 2;
@@ -34,7 +35,13 @@ function updateSky(force = false) {
   skyU.uTop.value.lerpColors(A.top, B.top, t); { const gt = (skyU.uTop.value.r + skyU.uTop.value.g + skyU.uTop.value.b) / 3 * 0.8; skyU.uTop.value.lerp(wxGray.setRGB(gt, gt, gt), wx.cover * 0.75); } skyU.uHorizon.value.copy(skyHor); skyU.uSunDir.value.copy(sunDir); if (MS) { skyU.uTop.value.r += 0.008 * MS.skyLift; skyU.uTop.value.g += 0.016 * MS.skyLift; skyU.uTop.value.b += 0.034 * MS.skyLift; }
   skyU.uSunColor.value.lerpColors(A.sun, B.sun, t); skyU.uSunVis.value = smooth(-0.06, 0.02, e) * (1 - 0.9 * wx.cover);
   skyU.uGlow.value = smooth(-0.14, 0.0, e) * (1 - smooth(0.04, 0.30, e)) * (1 - wx.cover);
-  scene.fog.color.copy(skyHor); renderer.setClearColor(skyHor);
+  scene.fog.color.copy(skyHor);
+  {   // perspectiva atmosférica: a névoa do horizonte esquenta/clareia do lado do Sol, igual ao brilho do céu
+    camera.getWorldDirection(_fogDir); const hl = Math.hypot(_fogDir.x, _fogDir.z) || 1, sl = Math.hypot(sunDir.x, sunDir.z) || 1;
+    const al = Math.max(0, (_fogDir.x * sunDir.x + _fogDir.z * sunDir.z) / (hl * sl)), k = Math.pow(al, 5) * skyU.uGlow.value * 0.45 * 0.7;
+    scene.fog.color.r = Math.min(1, scene.fog.color.r + skyU.uSunColor.value.r * k); scene.fog.color.g = Math.min(1, scene.fog.color.g + skyU.uSunColor.value.g * k); scene.fog.color.b = Math.min(1, scene.fog.color.b + skyU.uSunColor.value.b * k);
+  }
+  renderer.setClearColor(scene.fog.color);
   hemi.color.lerpColors(A.hs, B.hs, t); hemi.groundColor.lerpColors(A.hg, B.hg, t); hemi.intensity = lerp(A.hi, B.hi, t) * (1 - 0.15 * wx.cover) + flash * 2.5;
   const sunI = lerp(A.li, B.li, t) * smooth(-0.03, 0.08, e) * (1 - 0.55 * wx.cover), moonI = 0.35 * (1 - smooth(-0.16, -0.03, e)) * (MS ? 0.12 + 0.88 * MS.light : 1);   // luar: fase e altura reais da Lua
   if (sunI >= moonI) { lightDir.copy(sunDir); sun.color.lerpColors(A.light, B.light, t); sun.intensity = sunI; }
@@ -139,6 +146,7 @@ function animateAircraft(dt, t) {
   for (const [n, id] of [['wheel_L', 'L'], ['wheel_R', 'R'], ['wheel_N', 'N']]) { const g = P.gear[id]; g.ang = (g.ang || 0) - g.spin * dt; rot(n, XAXIS, g.ang); }
   // compressão do trem (as rodas sobem com o peso)
   for (const [n, id] of [['wheel_L', 'L'], ['wheel_R', 'R']]) { const o = AV.parts[n], b = AV.base[n]; if (o && b) o.position.copy(b.p).add(_v1.set(0, Math.min(P.gear[id].comp, 0.2), 0)); }
+  if (AV.gearRig) updateGearRig(P.gearPos === undefined ? 1 : P.gearPos);
   propAngle += P.rpm / 60 * Math.PI * 2 * dt;
   rot('propeller', ZAXIS, -propAngle);
   const blur = smooth(500, 1100, P.rpm);

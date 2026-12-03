@@ -45,8 +45,36 @@ const PA46_POLAR = {
   Cm:       [ 0.38, 0.30, 0.22, 0.17, 0.12, 0.06,0.00,-0.08,-0.13,-0.17,-0.20,-0.22,-0.21,-0.16,-0.11,-0.04,0.03]
 };
 const aircraftPolar = () => window.DFS_CURRENT_AIRCRAFT === 'pa46' ? PA46_POLAR : C172_POLAR;
-const aircraftLiftAt = (alpha, flapDeg) => { const p = aircraftPolar(); return polarInterp(p.alphaDeg, p.CL, alpha / DEG) + flapInterp(AC.dCL, flapDeg); };
-const aircraftMomentAt = (alpha, flapDeg) => { const p = aircraftPolar(); return polarInterp(p.alphaDeg, p.Cm, alpha / DEG) + flapInterp(AC.dCm, flapDeg); }
+/* V12.1 — POLAR COMPLETA (−180° a +180°)
+   A tabela só cobre −18° a +30°. Antes, fora dela o valor era extrapolado em reta (CL = −1,74 a +60°; +4,08 a −90°),
+   o que fazia o avião girar sem controle depois do estol. Agora, fora da tabela os valores são mantidos nas pontas e
+   misturados suavemente com o modelo de placa plana (asa totalmente separada): CL ≈ 0,95·sen 2α e arrasto ≈ 1,28·sen²α. */
+const wrapAlpha = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+const polarClamped = (xs, ys, x) => {
+  const n = xs.length;
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[n - 1]) return ys[n - 1];
+  return polarInterp(xs, ys, x);
+};
+const POST_STALL = { hiBlend: 25, loBlend: 22, clFlat: 0.95, cmFlat: -0.30, cdFlat: 1.28 };
+const polarFull = (xs, ys, deg, flat) => {
+  const lo = xs[0], hi = xs[xs.length - 1], base = polarClamped(xs, ys, deg);
+  if (deg > hi) return lerp(base, flat, smooth(hi, hi + POST_STALL.hiBlend, deg));
+  if (deg < lo) return lerp(base, flat, smooth(lo, lo - POST_STALL.loBlend, deg));
+  return base;
+};
+const aircraftLiftAt = (alpha, flapDeg) => {
+  const p = aircraftPolar(), a = wrapAlpha(alpha), deg = a / DEG;
+  const flapFade = 1 - smooth(22, 45, Math.abs(deg));   // os flaps deixam de somar sustentação com a asa separada
+  return polarFull(p.alphaDeg, p.CL, deg, POST_STALL.clFlat * Math.sin(2 * a)) + flapInterp(AC.dCL, flapDeg) * flapFade;
+};
+const aircraftMomentAt = (alpha, flapDeg) => {
+  const p = aircraftPolar(), a = wrapAlpha(alpha), deg = a / DEG;
+  const flapFade = 1 - smooth(22, 45, Math.abs(deg));
+  return polarFull(p.alphaDeg, p.Cm, deg, POST_STALL.cmFlat * Math.sin(a)) + flapInterp(AC.dCm, flapDeg) * flapFade;   // pós-estol: momento que devolve o nariz para baixo
+};
+/* Arrasto de asa separada: some no voo normal e cresce com o estol (acima de ~14°) até o valor de placa plana. */
+const aircraftSeparatedDrag = (alpha) => { const a = wrapAlpha(alpha), s = Math.sin(a); return POST_STALL.cdFlat * s * s * smooth(14 * DEG, 35 * DEG, Math.abs(a)); };
 const isaRho = (h) => 1.225 * Math.pow(Math.max(0.2, 1 - 2.25577e-5 * Math.max(h, -500)), 4.2559);
 
 const P = {

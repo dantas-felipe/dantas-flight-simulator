@@ -18,6 +18,7 @@ function mergeColored(parts) {
   return out;
 }
 let treeGeos = null, treeMat = null, houseGeo = null;
+const TREE_TIME = { value: 0 }, TREE_WIND = { value: 0.3 };   // relógio e força do vento para o balanço das árvores
 function makeTreeGeos() {
   const pine = mergeColored([
     [new THREE.CylinderGeometry(0.2, 0.32, 3, 5, 1, true).translate(0, 1.5, 0), 0x5b3f28],
@@ -32,12 +33,27 @@ function makeTreeGeos() {
   ]);
   // versões distantes (bem simples)
   const pineFar = mergeColored([[new THREE.ConeGeometry(2.4, 10.5, 5, 1, true).translate(0, 5.6, 0), 0x2d5628]]);
-  const broadFar = mergeColored([[new THREE.IcosahedronGeometry(3.2, 0).scale(1, 0.95, 1).translate(0, 5.5, 0), 0x4a842f]]);
+  const broadFar = mergeColored([[new THREE.OctahedronGeometry(3.4, 0).scale(1, 0.9, 1).translate(0, 5.5, 0), 0x4a842f]]);   // OTIMIZAÇÃO: 8 triângulos em vez de 20 (a árvore ocupa poucos pixels a mais de 1 km)
   // de perto: árvores modeladas no Blender (cores por vértice)
   const fromB = (o) => { if (!o) return null; let g = null; o.traverse((m) => { if (m.isMesh && !g) g = m.geometry; }); if (!g || !g.attributes.color) return null; g = g.clone(); if (!g.attributes.normal) g.computeVertexNormals(); return g; };
   treeGeos = [fromB(B.tree_pine) || pine, fromB(B.tree_broad) || broad, pineFar, broadFar];
   B.houseGeos = [fromB(B.house_a), fromB(B.house_b)].filter(Boolean);
   treeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  treeMat.onBeforeCompile = (sh) => {   // realismo: copas balançam com o vento e cada árvore tem um tom de verde próprio
+    sh.uniforms.uTreeTime = TREE_TIME; sh.uniforms.uTreeWind = TREE_WIND;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTreeTime; uniform float uTreeWind;')
+      .replace('#include <color_vertex>', `#include <color_vertex>
+#if defined(USE_COLOR) && defined(USE_INSTANCING)
+  { vec3 ip = instanceMatrix[3].xyz; float hsh = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    vColor.rgb *= vec3(0.84 + 0.30 * hsh, 0.88 + 0.22 * fract(hsh * 7.31), 0.82 + 0.26 * fract(hsh * 3.17)); }
+#endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  { vec3 ip2 = instanceMatrix[3].xyz; float ph = ip2.x * 0.045 + ip2.z * 0.037; float k = clamp(position.y / 9.0, 0.0, 1.4); k *= k;
+    float sw = sin(uTreeTime * 1.6 + ph) * 0.65 + sin(uTreeTime * 2.9 + ph * 1.7) * 0.35;
+    transformed.x += sw * k * (0.05 + 0.20 * uTreeWind); transformed.z += sw * 0.6 * k * (0.05 + 0.20 * uTreeWind); }
+#endif`);
+  };
   houseGeo = mergeColored([
     [new THREE.BoxGeometry(7, 4, 9).translate(0, 2, 0), 0xf1ead8],
     [new THREE.ConeGeometry(5.6, 3.2, 4).rotateY(Math.PI / 4).scale(1, 1, 1.35).translate(0, 5.6, 0), 0xb4532f],
@@ -122,27 +138,67 @@ function buildHouses() {
       made++;
     }
   }
+  // OTIMIZAÇÃO: antes todas as casas do mundo (~3.800) eram UM InstancedMesh por modelo, com uma única esfera de colisão
+  // do mundo inteiro: nunca era descartado pelo frustum e desenhava (e projetava sombra) tudo, a cada quadro.
+  // Agora as casas são agrupadas em células espaciais (HOUSE_CELL); cada célula tem a própria esfera, então a GPU só recebe
+  // o que está no campo de visão, e updateHouses() esconde as células distantes e desliga a sombra das que estão longe do avião.
   const geos = B.houseGeos && B.houseGeos.length ? B.houseGeos : [houseGeo];
   const hmat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  geos.forEach((geo, gi) => {
-    const mine = mats.filter((_, i) => i % geos.length === gi);
-    if (!mine.length) return;
-    const im = new THREE.InstancedMesh(geo, hmat, mine.length);
-    mine.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, tints[(i + gi) % tints.length]); });
-    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); worldObjs.push(im);
+  houseChunks.length = 0;
+  const cells = new Map();
+  mats.forEach((m, i) => {
+    const gi = i % geos.length, cx = Math.floor((m.elements[12] + HALF) / HOUSE_CELL), cz = Math.floor((m.elements[14] + HALF) / HOUSE_CELL), key = gi + ':' + cx + ':' + cz;
+    let c = cells.get(key); if (!c) cells.set(key, c = { gi, list: [] });
+    c.list.push([m, i]);
   });
+  for (const { gi, list } of cells.values()) {
+    const im = new THREE.InstancedMesh(geos[gi], hmat, list.length);
+    list.forEach(([m, i], k) => { im.setMatrixAt(k, m); im.setColorAt(k, tints[(i + gi) % tints.length]); });
+    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); worldObjs.push(im);
+    // versão simples (parede + telhado, 16 triângulos) para as células distantes: a casa de 140 triângulos não se distingue dela a mais de ~1,3 km
+    const far = new THREE.InstancedMesh(houseFarGeo(), hmat, list.length); far.instanceMatrix.array.set(im.instanceMatrix.array); far.instanceColor = im.instanceColor;
+    far.receiveShadow = true; far.visible = false; far.computeBoundingSphere(); scene.add(far); worldObjs.push(far);
+    const bs = im.boundingSphere; houseChunks.push({ im, far, x: bs.center.x, z: bs.center.z, r: bs.radius });
+  }
+}
+let _houseFarGeo = null;
+function houseFarGeo() {
+  return _houseFarGeo || (_houseFarGeo = mergeColored([
+    [new THREE.BoxGeometry(7, 4, 9).translate(0, 2, 0), 0xf1ead8],
+    [new THREE.ConeGeometry(5.6, 3.2, 4, 1, true).rotateY(Math.PI / 4).scale(1, 1, 1.35).translate(0, 5.6, 0), 0xb4532f],
+  ]));
+}
+const HOUSE_CELL = 1500, HOUSE_DRAW = 9000, HOUSE_SHADOW = 450, HOUSE_LOD = 1400;
+const houseChunks = [];
+let houseT = 0;
+function updateHouses(cp, dt) {   // alcance de desenho e de sombra das casas (chamado ~4×/s)
+  if ((houseT -= dt) > 0) return; houseT = 0.25;
+  for (const c of houseChunks) {
+    const d = Math.hypot(c.x - cp.x, c.z - cp.z) - c.r;
+    const vis = d < HOUSE_DRAW, nearV = vis && d < HOUSE_LOD, farV = vis && !nearV;
+    if (c.im.visible !== nearV) c.im.visible = nearV;
+    if (c.far.visible !== farV) c.far.visible = farV;
+    const sh = d < HOUSE_SHADOW; if (c.im.castShadow !== sh) c.im.castShadow = sh;
+  }
 }
 const CLOUD_S = 2.2, CLOUD_PER = 50000 * CLOUD_S;   // escala dos cúmulos e período da repetição (m)
 const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x7083a0, emissiveIntensity: 0.3 });
 const cloudWrap = { value: new THREE.Vector2() };
-cloudMat.onBeforeCompile = (sh) => {   // as nuvens se repetem em torno da câmera: cobrem qualquer região do mapa
+cloudMat.onBeforeCompile = (sh) => {   // CORREÇÃO: 50000*2.2 = 110000.00000000001 em JS gerava "55000.00000000001.0" no GLSL e o shader não compilava (cúmulos 3D nunca apareciam); agora usa toFixed(1)
+  // as nuvens se repetem em torno da câmera: cobrem qualquer região do mapa
   sh.uniforms.uCloudCam = cloudWrap;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uCloudCam;').replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
   mvPosition = instanceMatrix * mvPosition;
 #endif
   vec4 wpos = modelMatrix * mvPosition;
-  wpos.xz = uCloudCam + mod(wpos.xz - uCloudCam + ${CLOUD_PER / 2}.0, ${CLOUD_PER}.0) - ${CLOUD_PER / 2}.0;
+  #ifdef USE_INSTANCING
+    vec4 cWorld = modelMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0));
+  #else
+    vec4 cWorld = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  #endif
+  vec2 cWrap = uCloudCam + mod(cWorld.xz - uCloudCam + ${(CLOUD_PER / 2).toFixed(1)}, ${CLOUD_PER.toFixed(1)}) - ${(CLOUD_PER / 2).toFixed(1)};
+  wpos.xz += cWrap - cWorld.xz;   // a repetição é por nuvem (centro), nunca por vértice: sem triângulos esticados
   mvPosition = viewMatrix * wpos;
   gl_Position = projectionMatrix * mvPosition;`);
 };
@@ -159,12 +215,47 @@ function buildClouds() {
       shade.push(0.7 + 0.3 * clamp(hy / (base * 0.5), 0, 1));
     }
   }
-  cloudMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), cloudMat, puffs.length);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
-  puffs.forEach(([x, y, z, s], i) => {
-    q.setFromAxisAngle(UP, r() * Math.PI);
-    cloudMesh.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s * 0.6, s)));
-    cloudMesh.setColorAt(i, col.setScalar(shade[i]));
+  // OTIMIZAÇÃO: antes eram ~6.000 esferas num único InstancedMesh sem frustum culling (o mundo inteiro, ~340 mil triângulos, todo quadro).
+  // Agora os puffs ficam em células espaciais (CLOUD_GRID × CLOUD_GRID) e updateCloudCells() só liga as células que estão dentro
+  // do alcance da névoa e do campo de visão. O resultado na tela é o mesmo (o que sai do campo/da névoa nunca aparecia).
+  const geo = new THREE.SphereGeometry(1, 7, 5), m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+  const SPAN = 50000 + 2 * 600, cw = SPAN / CLOUD_GRID, cells = new Map();
+  puffs.forEach((pf, i) => {
+    q.setFromAxisAngle(UP, r() * Math.PI);   // mesma sequência aleatória de antes: o céu fica idêntico
+    const gx = clamp(Math.floor((pf[0] + SPAN / 2) / cw), 0, CLOUD_GRID - 1), gz = clamp(Math.floor((pf[2] + SPAN / 2) / cw), 0, CLOUD_GRID - 1), key = gz * CLOUD_GRID + gx;
+    let c = cells.get(key); if (!c) cells.set(key, c = { items: [] });
+    c.items.push({ pf, qx: q.x, qy: q.y, qz: q.z, qw: q.w, shade: shade[i] });
   });
-  cloudMesh.scale.setScalar(CLOUD_S); cloudMesh.frustumCulled = false; scene.add(cloudMesh); cloudPuffs = puffs;
+  cloudMesh = new THREE.Group(); cloudMesh.scale.setScalar(CLOUD_S); cloudMesh.userData.cells = []; cloudMesh.userData.total = puffs.length; cloudMesh.userData.cnt = puffs.length;
+  Object.defineProperty(cloudMesh, 'count', { get() { return this.userData.cnt; }, set(v) { this.userData.cnt = v; } });   // compatível com o código antigo: nº de puffs ativos no total
+  for (const { items } of cells.values()) {
+    const im = new THREE.InstancedMesh(geo, cloudMat, items.length);
+    let sx = 0, sy = 0, sz = 0; for (const it of items) { sx += it.pf[0]; sy += it.pf[1]; sz += it.pf[2]; }
+    const cx = sx / items.length, cy = sy / items.length, cz = sz / items.length; let rad = 0;
+    items.forEach((it, k) => {
+      const [x, y, z, s] = it.pf; q.set(it.qx, it.qy, it.qz, it.qw);
+      im.setMatrixAt(k, m.compose(pv.set(x, y, z), q, sv.set(s, s * 0.6, s))); im.setColorAt(k, col.setScalar(it.shade));
+      rad = Math.max(rad, Math.hypot(x - cx, y - cy, z - cz) + s * 1.05);
+    });
+    im.frustumCulled = false; cloudMesh.add(im);
+    cloudMesh.userData.cells.push({ im, n: items.length, x: cx, y: cy, z: cz, r: rad, puffs: items.map((it) => it.pf) });
+  }
+  scene.add(cloudMesh); cloudPuffs = puffs;
 }
+const CLOUD_GRID = 8;
+const _cfr = new THREE.Frustum(), _cpm = new THREE.Matrix4(), _csp = new THREE.Sphere();
+function updateCloudCells(cp, ox, lowAlt, oz) {   // liga só as células de cúmulos que aparecem (alcance da névoa + campo de visão)
+  const S = CLOUD_S, cells = cloudMesh.userData.cells, frac = cloudMesh.userData.total ? cloudMesh.userData.cnt / cloudMesh.userData.total : 0, far = scene.fog.far;
+  camera.updateMatrixWorld(); _cpm.multiplyMatrices(camera.projectionMatrix, _cpm.copy(camera.matrixWorld).invert()); _cfr.setFromProjectionMatrix(_cpm);
+  for (const c of cells) {
+    const n = Math.ceil(frac * c.n); let vis = n > 0;
+    if (vis) {
+      let dx = ox + c.x * S - cp.x, dz = oz + c.z * S - cp.z; dx -= CLOUD_PER * Math.round(dx / CLOUD_PER); dz -= CLOUD_PER * Math.round(dz / CLOUD_PER);
+      const dy = lowAlt + c.y * S - cp.y, rad = c.r * S;
+      vis = Math.hypot(dx, dz) - rad < far && _cfr.intersectsSphere(_csp.set(_cv.set(cp.x + dx, cp.y + dy, cp.z + dz), rad));
+    }
+    if (c.im.visible !== vis) c.im.visible = vis;
+    if (vis && c.im.count !== n) c.im.count = n;
+  }
+}
+const _cv = new THREE.Vector3();

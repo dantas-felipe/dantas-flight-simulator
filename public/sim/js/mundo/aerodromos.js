@@ -2,32 +2,6 @@
 /* =========================================================================
    AERÓDROMOS
    ========================================================================= */
-/* Aeroportos reais do Brasil (pista: designação, rumo magnético, comprimento e largura conforme AIP-Brasil/ANAC).
-   Taxiway paralela: largura (tw) e separação eixo da pista ↔ eixo da taxiway (sep) pelo código de referência ICAO/RBAC 154 de cada aeroporto;
-   pátio: profundidade (apD) × comprimento (apL). O primeiro da lista é o aeroporto principal (ponto de partida). */
-const REAL_AIRPORTS = [
-  { code: 'SBGR', name: 'São Paulo/Guarulhos — Gov. André F. Montoro', rwy: '09R/27L', hdg: 90,  len: 3000, wid: 45, sep: 182.5, tw: 23,   apD: 150, apL: 700 },
-  { code: 'SBGL', name: 'Rio de Janeiro/Galeão — Antonio Carlos Jobim', rwy: '10/28',   hdg: 100, len: 4000, wid: 45, sep: 182.5, tw: 23,   apD: 140, apL: 650 },
-  { code: 'SBBR', name: 'Brasília — Presidente Juscelino Kubitschek',  rwy: '11L/29R', hdg: 110, len: 3300, wid: 45, sep: 182.5, tw: 23,   apD: 120, apL: 500 },
-  { code: 'SBSV', name: 'Salvador — Dep. Luís Eduardo Magalhães',      rwy: '10/28',   hdg: 100, len: 3003, wid: 45, sep: 176,   tw: 23,   apD: 110, apL: 420 },
-  { code: 'SBSP', name: 'São Paulo/Congonhas',                         rwy: '17R/35L', hdg: 170, len: 1940, wid: 45, sep: 168,   tw: 15,   apD: 90,  apL: 450 },
-  { code: 'SBRJ', name: 'Rio de Janeiro/Santos Dumont',                rwy: '02R/20L', hdg: 20,  len: 1323, wid: 42, sep: 168,   tw: 15,   apD: 70,  apL: 280 },
-  { code: 'SBBH', name: 'Belo Horizonte/Pampulha — Carlos Drummond de Andrade', rwy: '13/31', hdg: 130, len: 1600, wid: 45, sep: 168, tw: 15, apD: 70, apL: 320 },
-  { code: 'SBMT', name: 'São Paulo/Campo de Marte',                    rwy: '12/30',   hdg: 120, len: 1600, wid: 45, sep: 57,    tw: 10.5, apD: 60,  apL: 300 },
-  { code: 'SBFN', name: 'Fernando de Noronha — Gov. Carlos Wilson',    rwy: '11/29',   hdg: 110, len: 1845, wid: 45, sep: 168,   tw: 15,   apD: 60,  apL: 200 },
-  { code: 'SBJR', name: 'Rio de Janeiro/Jacarepaguá — Roberto Marinho', rwy: '02/20',  hdg: 20,  len: 900,  wid: 30, sep: 52,    tw: 10.5, apD: 100, apL: 470 },
-];
-function applyRealAirports(list) {   // troca os aeródromos fictícios do world.json pelos reais (posição e cota do terreno continuam as do mundo)
-  const order = list.slice().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));   // principal primeiro; os demais na ordem original
-  return list.map((a) => {
-    const r = REAL_AIRPORTS[order.indexOf(a)];
-    const g = r ? { code: r.code, name: r.name, hdg: r.hdg, len: r.len, wid: r.wid, tw: r.tw, off: r.sep - r.wid / 2 - 0.5 + r.tw / 2, apD: r.apD, apL: r.apL }
-                : { tw: 12, off: 51.5, apD: a.main ? 40 : 24, apL: a.main ? 320 : 80 };
-    const o = { ...a, ...g };
-    o.vExt = o.wid / 2 + o.off + 0.5 + o.apD + 70;   // limite lateral (lado do pátio) da área do aeródromo
-    return o;
-  });
-}
 /* Aeroporto de Caruaru (SNRU — Oscar Laranjeira): pista 13/31 de 1.803 × 31 m; prédios e modelos 3D do pacote FlyNordeste (assets/snru).
    Posições dos objetos já convertidas para o referencial da pista (u ao longo, v à direita) em assets/snru/snru.json. */
 let SNRU = null;   // [objetos, ...GLTF dos 11 modelos] ou null se não carregou
@@ -127,7 +101,7 @@ function buildAirport(ap) {
   ap.apronU = apronU; ap.apronD = apronD; ap.apronL = apronL;
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(apronD, apronL).rotateX(-Math.PI / 2), matConcrete);
   const osm = typeof osmHas === 'function' && osmHas(ap);   // com traçado real (OSM) o pátio e os prédios genéricos não são criados
-  apron.position.copy(L(apronU, ap.wid / 2 + APRON_OFF + 0.5 + apronD / 2, 0.04)); apron.receiveShadow = true; if (!osm) grp.add(apron);
+  apron.position.copy(L(apronU, ap.wid / 2 + APRON_OFF + 0.5 + apronD / 2, 0.04)); apron.receiveShadow = true; if (!osm && ap.real) grp.add(apron);   // só Caruaru (dados AISWEB) usa o pátio do gerador
   const place = (src, u, v, rotY, s = 1) => {
     const o = src.clone(true); o.position.copy(L(u, v)); o.rotation.y = rotY; o.scale.setScalar(s);
     o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
@@ -140,13 +114,7 @@ function buildAirport(ap) {
   };
   if (ap.real) addRealBuildings(ap, grp, L);
   else if (osm) { /* prédios reais desenhados por DFS_OSM.build */ }
-  else if (ap.main) {
-    for (let k = 0; k < 4; k++) hangar(apronU - 130 + k * 52, ap.wid / 2 + APRON_OFF + 0.5 + apronD + 15, 1);
-    const tu = apronU + 95, tv = ap.wid / 2 + APRON_OFF + 0.5 + apronD + 21.5;
-    place(B.tower, tu, tv, 0);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), matRedLight); b.position.copy(L(tu, tv, 28.6)); grp.add(b); towerBeacons.push(b);
-    addCollider(ap, 'a torre de controle', tu, tv, 7.5, 5.5, 29);
-  } else hangar(apronU - 25, ap.wid / 2 + APRON_OFF + 0.5 + apronD + 10, 0.62);
+  /* sem dados reais: nenhum hangar, torre ou pátio é inventado — só a pista (OurAirports) */
   const ws = place(B.windsock, -ap.len / 2 + 120, -(ap.wid / 2 + 28), 0);
   windsocks.push({ pivot: ws, ap });
   const lp = [], lc = [];
