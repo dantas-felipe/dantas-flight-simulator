@@ -445,11 +445,13 @@ function updateInfo() {
   const d = Math.hypot(tgt.x - P.pos.x, tgt.z - P.pos.z), gsMs = Math.hypot(P.vel.x, P.vel.z), agl = Math.max(0, P.pos.y - 1.4 - surfaceAt(P.pos.x, P.pos.z));
   const ete = gsMs > 10 ? `${Math.floor(d / gsMs / 60)}:${String(Math.floor(d / gsMs) % 60).padStart(2, '0')} min` : '--';
   const col = tgt.visited ? 'var(--ok)' : 'var(--accent)', R = (k, v) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const wa = window.DFS_ATM && DFS_ATM.windInfoAt ? DFS_ATM.windInfoAt(P.pos.y, P.pos.x, P.pos.z) : null;
+  const waTxt = wa ? `${pad3((wa.dir + MAGVAR) % 360)}° / ${Math.round(wa.kt)} kt` : '—';   // vento médio na altitude atual
   $('info').innerHTML = `
     <div class="sec"><div class="st">VOO</div>${R('Velocidade solo', Math.round(P.vel.length() * KT) + ' kt')}${R('Altura (AGL)', Math.round(agl * FT) + ' ft')}${R('Altitude (MSL)', Math.round(P.pos.y * FT) + ' ft')}${R('Fator de carga', P.nz.toFixed(1) + ' G')}</div>
     <div class="sec"><div class="st">${tgt.visited ? 'AERÓDROMO MAIS PRÓXIMO' : 'PRÓXIMO A DESCOBRIR'}</div><div class="dest"><b style="color:${col}">${tgt.code}</b><span>${tgt.name}</span></div>
       ${R('Distância · rumo', `${(d / 1852).toFixed(1)} NM · ${pad3(bearingTo(tgt))}°`)}${R('Tempo estimado', ete)}${R('Pista · elevação', `${tgt.numA}/${tgt.numB} · ${Math.round(tgt.elev * FT)} ft`)}</div>
-    <div class="sec env"><div class="st">AMBIENTE</div>${R('Tempo', `${WX[wxKey].name} · ${wx.vis >= 20000 ? '>20' : (wx.vis / 1000).toFixed(1)} km`)}${R('Vento', `${pad3((windDir + MAGVAR) % 360)}° / ${Math.round(windKt)} kt`)}${R('Hora', fmtTime(timeOfDay))}</div>
+    <div class="sec env"><div class="st">AMBIENTE</div>${R('Tempo', `${WX[wxKey].name} · ${wx.vis >= 20000 ? '>20' : (wx.vis / 1000).toFixed(1)} km`)}${R('Vento', `${pad3((windDir + MAGVAR) % 360)}° / ${Math.round(windKt)} kt`)}${R('Vento (alt.)', waTxt)}${R('Hora', fmtTime(timeOfDay))}</div>
     <div class="sec prog"><div class="st">PROGRESSO</div>${R('Aeródromos', `${visited}/${airports.length}`)}${R('Pontos', score)}</div>`;
   const pill = (t, on) => `<span class="pill${on ? ' on' : ''}">${t}</span>`;
   $('tr').innerHTML = pill({ cockpit: 'COCKPIT', chase: 'PERSEGUIÇÃO', tail: 'TRASEIRA', side: 'LATERAL', orbit: 'LIVRE' }[camMode], 1) + pill('MOUSE', mouseFly) + pill('SOM', Sound.on) + pill(fps + ' FPS', 0);
