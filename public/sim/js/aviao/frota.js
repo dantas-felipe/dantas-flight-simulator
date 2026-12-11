@@ -115,7 +115,7 @@ function basis() {
 }
 const bankAngle = () => Math.atan2(-P.right.y, P.up.y);
 const headingDeg = () => ((Math.atan2(P.fwd.x, -P.fwd.z) / DEG) + 360) % 360;
-const MAGVAR = 22.4;   // Caruaru: declinação ≈ 22° W + convergência da quadrícula UTM → rumo magnético = rumo do mundo + 22,4°
+let MAGVAR = 22.4;   // rumo magnético = rumo do mundo + MAGVAR. Valor inicial = Caruaru; mundo/magnetismo.js o recalcula pela posição (declinação WMM + convergência UTM)
 const headingMag = () => (headingDeg() + MAGVAR) % 360;
 const pitchDeg = () => Math.asin(clamp(P.fwd.y, -1, 1)) / DEG;
 
