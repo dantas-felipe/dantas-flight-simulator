@@ -13,8 +13,11 @@ const DFS_ATM = {
     const w = window.wxLive;
     if (w) {
       this.qnhPa = clamp(Number(w.press) || 1013.25, 850, 1080);
-      this.seaTempC = Number(w.temp) || 15;
-      this.dewC = Number(w.dew) || this.seaTempC;
+      // temperature_2m é a temperatura NA ALTITUDE do ponto (ex.: Caruaru ≈ 550 m); o perfil abaixo parte do nível do mar,
+      // então reduz-se pela atmosfera-padrão (6,5 °C/km). Antes o ar ficava ~3,5 °C frio demais em Caruaru.
+      const t2m = Number.isFinite(Number(w.temp)) ? Number(w.temp) : 15, elev = Number.isFinite(Number(w.elev)) ? Math.max(0, Number(w.elev)) : 0;
+      this.seaTempC = t2m + 0.0065 * elev;
+      this.dewC = Number.isFinite(Number(w.dew)) ? Number(w.dew) : t2m;
       this.surfaceWindKt = Math.max(0, Number(w.windKt) || 0);
       this.surfaceWindDir = ((Number(w.windDir) || 0) + 360) % 360;
       this.gustKt = Math.max(this.surfaceWindKt, Number(w.gustKt) || this.surfaceWindKt);

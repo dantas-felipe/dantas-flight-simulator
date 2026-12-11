@@ -15,12 +15,12 @@
     try {
       const r = await fetch(`${cfg.url}?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&current=${VARS}&wind_speed_unit=kn&timezone=auto`, { signal: ac.signal });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const c = (await r.json()).current; if (!c) throw new Error('sem dados');
+      const j = await r.json(), c = j.current; if (!c) throw new Error('sem dados');
       const n = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
       return {
         cover: n(c.cloud_cover, 0) / 100, low: n(c.cloud_cover_low, 0) / 100, mid: n(c.cloud_cover_mid, 0) / 100, high: n(c.cloud_cover_high, 0) / 100,
         precip: n(c.precipitation, 0), code: n(c.weather_code, 0), vis: n(c.visibility, 24000), windDir: n(c.wind_direction_10m, 90), windKt: n(c.wind_speed_10m, 6), gustKt: n(c.wind_gusts_10m, 8),
-        temp: n(c.temperature_2m, 25), dew: n(c.dew_point_2m, 18), press: n(c.pressure_msl, 1013), name: WMO[c.weather_code] || 'Tempo real', time: c.time, lat, lon,
+        temp: n(c.temperature_2m, 25), dew: n(c.dew_point_2m, 18), press: n(c.pressure_msl, 1013), elev: n(j.elevation, NaN), name: WMO[c.weather_code] || 'Tempo real', time: c.time, lat, lon,
       };
     } finally { clearTimeout(to); }
   }
@@ -31,7 +31,11 @@
     const km = L ? Math.hypot((ll[0] - L.lat) * 111.32, (ll[1] - L.lon) * 111.32 * Math.cos(ll[0] * Math.PI / 180)) : 1e9;
     if ((L && now - L.t < cfg.every && km < cfg.moveKm) || now < st.retryAt) return;
     st.busy = true;
-    fetchWx(ll[0], ll[1]).then((d) => { st.last = { lat: ll[0], lon: ll[1], t: now }; window.DFS_WX_SET(d, !L); })
+    fetchWx(ll[0], ll[1]).then((d) => {
+      // altitude do ponto: a temperatura de 2 m só vira temperatura ao nível do mar (atmosfera.js) com ela; sem o dado da API, usa o relevo do jogo
+      if (!Number.isFinite(d.elev)) { try { d.elev = Math.max(0, heightAt(P.pos.x, P.pos.z)); } catch (e) { d.elev = 0; } }
+      st.last = { lat: ll[0], lon: ll[1], t: now }; window.DFS_WX_SET(d, !L);
+    })
       .catch(() => { st.retryAt = now + 20000; }).finally(() => { st.busy = false; });
   }
   setInterval(tick, 4000);

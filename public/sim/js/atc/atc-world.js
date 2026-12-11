@@ -50,6 +50,12 @@
     return out;
   }
 
+  // O vento do simulador está no referencial do mundo; torre/ATIS informam vento magnético e as pistas são numeradas em rumo magnético.
+  function windMag(d) {
+    const m = safe(() => (typeof MAGVAR === 'number' && isFinite(MAGVAR) ? MAGVAR : 0)) || 0;
+    return Math.round((((Number(d) || 0) + m) % 360 + 360) % 360);
+  }
+
   function get() {
     const out = {};
     const P = window.DFS_P;
@@ -71,7 +77,7 @@
     const man = safe(() => (window.DFS_SET && window.DFS_SET.atcWx && window.DFS_SET.atcWx()) || null);   // clima escolhido nas Configurações vale no rádio
     const src = man || wx;
     if (src) {
-      out.wind = { dir: Math.round(src.windDir) || 0, spd: Math.round(src.windKt) || 0, gust: Math.round(src.gustKt) || 0 };
+      out.wind = { dir: windMag(src.windDir), spd: Math.round(src.windKt) || 0, gust: Math.round(src.gustKt) || 0 };
       if (src.press > 850 && src.press < 1100) out.qnh = Math.round(src.press);
     }
     if (wx && !man) {
@@ -82,7 +88,7 @@
       if (!src) {
         const wd = safe(() => (typeof windDir !== 'undefined' ? windDir : undefined));
         const wk = safe(() => (typeof windKt !== 'undefined' ? windKt : undefined));
-        if (wd != null && wk != null) out.wind = { dir: Math.round(wd) || 0, spd: Math.round(wk) || 0, gust: 0 };
+        if (wd != null && wk != null) out.wind = { dir: windMag(wd), spd: Math.round(wk) || 0, gust: 0 };
       }
       const w = safe(() => (typeof WX !== 'undefined' && typeof wxKey !== 'undefined' ? WX[wxKey] : null));
       if (w) out.wx = { vis: w.vis, cover: w.cover, precip: w.rain, name: w.name, live: false };
