@@ -36,12 +36,13 @@
   R: [
     { id: 'ap', n: 'PILOTO', ic: 'ap', val: 'apR', cols: 1, t: 'Piloto automático', custom: 1, tiles: [] },
     { id: 'ground', n: 'GROUND', ic: 'truck', cols: 2, t: 'Serviços de solo', tiles: [{ t: 'COMBUSTÍVEL', fn: 'fuel', v: 'fuelS', close: 1 }, { t: 'PUSHBACK', fn: 'push', live: 'push', st: 'push', close: 1 }, { t: 'CARGA', fn: 'cargo', live: 'cargo', close: 1 }, { t: 'PAX', fn: 'pax', live: 'pax', close: 1 }, { t: 'ATC', fn: 'atc', close: 1 }] },
-    { id: 'sys', n: 'SYSTEMS', ic: 'sys', cols: 2, t: 'Sistemas', tiles: [{ t: 'BATERIA', loc: 'bat' }, { t: 'MOTOR', k: 'KeyI', st: 'engine', oo: 1, hold: 1 }, { t: 'LUZES', fn: 'lights' }, { t: 'APU', loc: 'apu' }, { t: 'SEAT BELTS', loc: 'belt' }, { t: 'NO SMOKE', loc: 'smoke' }, { t: 'EXT PWR', loc: 'ext' }] },
+    { id: 'sys', n: 'SYSTEMS', ic: 'sys', cols: 2, t: 'Sistemas', tiles: [{ t: 'BATERIA', loc: 'bat' }, { t: 'MOTOR', k: 'KeyI', st: 'engine', oo: 1, hold: 1 }, { t: 'LUZES', fn: 'lights' }, { t: 'ENGINE', fn: 'engine' }, { t: 'APU', loc: 'apu' }, { t: 'SEAT BELTS', loc: 'belt' }, { t: 'NO SMOKE', loc: 'smoke' }, { t: 'EXT PWR', loc: 'ext' }] },
     { id: 'flaps', n: 'FLAPS', ic: 'flap', val: 'fl', cols: 2, t: 'Flaps', tiles: [{ t: 'UP', fn: 'flap:0', st: 'flap:0' }, { t: '10°', fn: 'flap:1', st: 'flap:1' }, { t: '20°', fn: 'flap:2', st: 'flap:2' }, { t: '30°', fn: 'flap:3', st: 'flap:3' }] },
     { id: 'sbrk', n: 'SPD BRK', ic: 'sbk', btn: 'sbrk', live: 'sbrk' },
     { id: 'gear', n: 'TREM', ic: 'gear', btn: 'gear', live: 'gear' }] };   /* trem retrátil (Meridian): botão direto; mostra DOWN / UP / em curso */   /* speed brake: botão direto (sem painel), abaixo de FLAPS; só ativo em aeronaves que têm */
   /* janelas sem botão na lateral: CÂMERA (ícone na barra inferior) e MENU (sanduíche na barra inferior) */
   var EXTRA = [
+    { side: 'R', id: 'engine', cols: 2, t: 'Motor a pistão', x: 1, tiles: [{ t: 'MISTURA', v: 'mixTxt', drag: 'mix' }, { t: 'MAGNETOS', fn: 'mag', v: 'magTxt' }] },
     { side: 'R', id: 'lights', cols: 3, t: 'Luzes', x: 1, tiles: [{ t: 'BEACON', loc: 'beacon' }, { t: 'NAVEGAÇÃO', loc: 'nav' }, { t: 'POUSO', k: 'KeyL', st: 'land', oo: 1 }] },
     { side: 'B', id: 'cam', cols: 5, t: 'Câmera', tiles: CAMS.map(function (c) { return { t: c[0], k: c[1], st: 'cam:' + c[2], close: 1 }; }) },
     { side: 'M', id: 'menu', cols: 3, t: 'Menu', x: 1, tiles: [{ t: 'REINICIAR', k: 'KeyR', close: 1 }, { t: 'SAIR', fn: 'exit', close: 1 }, { t: 'PAINÉIS', k: 'KeyU', st: 'hud', oo: 1 }, { t: 'MAPA', k: 'KeyV', st: 'map', oo: 1 }, { t: 'GRÁFICOS', k: 'KeyY', v: 'q' },
@@ -83,7 +84,7 @@
   var toggle = function (id) { var p = $('dp_' + id), was = p.classList.contains('open'); closeAll(); if (!was) { p.classList.add('open'); var r = hud.querySelector('[data-pop="' + id + '"]'); if (r) r.classList.add('on'); } };
   var run = function (b, down) {
     if (b.dataset.loc) { if (!down) return; var k = b.dataset.loc; if (!sysOk(k, hud.dataset.ac)) { if (typeof toast === 'function') toast(LOCN[k] + ': indisponível neste avião'); return; } var on = window.DFS_SYS.toggle(k); if (typeof toast === 'function') toast(LOCN[k] + ': ' + (on ? 'ON' : 'OFF')); return; }
-    if (b.dataset.fn) { if (!down) return; var f = b.dataset.fn; if (f === 'fs') fs(); else if (f === 'lights') toggle('lights'); else if (f === 'exit') { if (confirm('Sair do voo e voltar ao menu inicial?')) location.href = location.pathname; } else if (f === 'atc') { window.DFS_ATC_UI && window.DFS_ATC_UI.open(); } else if (f === 'settings') { window.DFS_SET && window.DFS_SET.open('play'); } else if (f === 'fuel') window.DFS_ACT && window.DFS_ACT.fuel(); else if (f === 'push') window.DFS_PUSH && window.DFS_PUSH.open(); else if (f === 'pax' || f === 'cargo') window.DFS_GS && window.DFS_GS.open(f); else if (f.indexOf('flap:') === 0) window.DFS_ACT && window.DFS_ACT.flap(+f.slice(5)); else if (f.indexOf('ap:') === 0) window.DFS_ACT && window.DFS_ACT.ap && window.DFS_ACT.ap(f.slice(3)); return; }
+    if (b.dataset.fn) { if (!down) return; var f = b.dataset.fn; if (f === 'fs') fs(); else if (f === 'lights') toggle('lights'); else if (f === 'engine') toggle('engine'); else if (f === 'mag') { window.DFS_ACT && window.DFS_ACT.mag && window.DFS_ACT.mag(); } else if (f === 'exit') { if (confirm('Sair do voo e voltar ao menu inicial?')) location.href = location.pathname; } else if (f === 'atc') { window.DFS_ATC_UI && window.DFS_ATC_UI.open(); } else if (f === 'settings') { window.DFS_SET && window.DFS_SET.open('play'); } else if (f === 'fuel') window.DFS_ACT && window.DFS_ACT.fuel(); else if (f === 'push') window.DFS_PUSH && window.DFS_PUSH.open(); else if (f === 'pax' || f === 'cargo') window.DFS_GS && window.DFS_GS.open(f); else if (f.indexOf('flap:') === 0) window.DFS_ACT && window.DFS_ACT.flap(+f.slice(5)); else if (f.indexOf('ap:') === 0) window.DFS_ACT && window.DFS_ACT.ap && window.DFS_ACT.ap(f.slice(3)); return; }
     if (!b.dataset.k || b.classList.contains('inf')) return;
     if (b.dataset.hold) key(b.dataset.k, down); else if (down) { key(b.dataset.k, true); key(b.dataset.k, false); }
   };
@@ -97,6 +98,7 @@
   var ACT = function () { return window.DFS_ACT || {}; };
   var DR = {
     trim: { px: 2, step: 1, min: -100, max: 100, get: function (u) { return Math.round(u.trimV * 100); }, put: function (v) { ACT().trim && ACT().trim(v / 100); } },
+    mix: { px: 2, step: 1, min: 0, max: 100, w: 2, get: function (u) { return u.mixV; }, put: function (v) { ACT().mix && ACT().mix(v / 100); } },
     hdg: { px: 3, step: 1, wrap: 360, w: 5, get: function (u) { return u.apHdgV; } },
     alt: { px: 7, step: 100, min: 0, max: 25000, get: function (u) { return u.apAltV; } },
     vs: { px: 7, step: 100, vs: 1, get: function (u) { return u.apVsV; } },

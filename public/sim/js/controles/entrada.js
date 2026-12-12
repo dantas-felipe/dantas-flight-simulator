@@ -284,6 +284,7 @@ const KEYS = [
   ['<kbd>PgUp</kbd><kbd>PgDn</kbd>', 'Compensador do profundor (nariz baixo / alto)'],
   ['<kbd>F</kbd> / <kbd>G</kbd>', 'Flaps: baixar / recolher (0°, 10°, 20°, 30°)'],
   ['<kbd>I</kbd>', 'Partida / corte do motor'],
+  ['<kbd>,</kbd><kbd>.</kbd>', 'Mistura (C172): empobrecer / enriquecer — segure · magnetos e mais no menu SYSTEMS › ENGINE'],
   ['<kbd>Espaço</kbd> · <kbd>B</kbd>', 'Freios · freio de estacionamento'],
   ['<kbd>C</kbd> · <kbd>1</kbd>–<kbd>5</kbd>', 'Câmera: cockpit, perseguição, traseira, lateral, livre'],
   ['Botão direito', 'Olhar ao redor (cockpit) / girar a órbita'],

@@ -156,7 +156,7 @@ function animateAircraft(dt, t) {
   const yk = (n) => { const o = AV.parts[n], b = AV.base[n]; if (!o || !b) return; o.position.copy(b.p).add(_v1.set(0, 0, -P.inp.pitch * -0.06)); o.quaternion.copy(b.q).multiply(_qa.setFromAxisAngle(ZAXIS, -P.inp.roll * 0.6)); };
   yk('yoke_L'); yk('yoke_R');
   const kn = (n, v) => { const o = AV.parts[n], b = AV.base[n]; if (!o || !b) return; o.position.copy(b.p).add(_v1.set(0, 0.17, 0.98).normalize().multiplyScalar((1 - v) * 0.06)); };
-  kn('throttle', P.thr); kn('mixture', 1);
+  kn('throttle', P.thr); kn('mixture', window.DFS_CURRENT_AIRCRAFT === 'pa46' || !Number.isFinite(P.mix) ? 1 : P.mix);
   rot('trim_wheel', XAXIS, P.trim * 3);
   // luz anticolisão e piloto
   if (AV.parts.strobe_tail) AV.parts.strobe_tail.visible = (t % 1.1) < 0.08;

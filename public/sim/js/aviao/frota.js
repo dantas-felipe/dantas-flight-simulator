@@ -170,7 +170,7 @@ function physicsStep(dt) {
   const gearLocked = P.gearPos >= 0.98;
   P.brake = raw.brake || (P.parking ? 1 : 0);
   // motor
-  if (P.engine === 'starting') { P.starter += dt; if (P.starter > 1.8) { P.engine = 'on'; toast('Motor funcionando — acelere com W'); } }
+  if (P.engine === 'starting') { P.starter += dt; if (P.starter > 1.8) { P.engine = 'on'; if (!(window.DFS_ENGINE && DFS_ENGINE.startBlocked && DFS_ENGINE.startBlocked(P))) toast('Motor funcionando — acelere com W'); } }
   basis();
   // Dados cinemáticos no referencial do ar: a atmosfera é a referência da aerodinâmica.
   const rho = window.DFS_ATM ? DFS_ATM.densityAt(P.pos.y) : isaRho(P.pos.y), sigma = rho / 1.225;
@@ -206,7 +206,11 @@ function physicsStep(dt) {
   const J = V / Math.max(nRev * Dprop, 1);
   let T = 0;
   let Tdrag = 0;
-  if (window.DFS_CURRENT_AIRCRAFT === 'pa46' && P.engineData && Number.isFinite(P.engineData.thrust)) {
+  if (P.engineData && P.engineData.propModel) {
+    // C172 (motor realista, motor.js): o próprio modelo do motor resolve a hélice (CT/CP por razão de avanço);
+    // o empuxo líquido e o arrasto da hélice em moinho já vêm prontos (modo clássico: ?motor=classico usa o ramo abaixo).
+    T = Math.max(0, P.engineData.thrust || 0); Tdrag = Math.max(0, P.engineData.drag || 0);
+  } else if (window.DFS_CURRENT_AIRCRAFT === 'pa46' && P.engineData && Number.isFinite(P.engineData.thrust)) {
     // O turboprop já resolve o governador e a hélice constant-speed.
     T = Math.max(0, P.engineData.thrust);
     const windmill = (1 - P.pf) * rho * Math.min(0.060 * V * V, 0.16 * V * V);
@@ -669,7 +673,7 @@ function respawn(ap = lastAirport) {
   { const sp = typeof osmSpawn === 'function' ? osmSpawn(ap) : null; if (sp) { P.pos.set(sp.x, 0, sp.z); P.q.setFromAxisAngle(UP, -sp.hdg * Math.PI / 180); } }   // vaga real (OSM)
   basis(); placeOnGround();
   P.vel.set(0, 0, 0); P.w.set(0, 0, 0);
-  Object.assign(P, { thr: 0, pf: 0, rpm: 0, engine: 'off', starter: 0, engineState: { rpm:0, cht:20, oilT:20, oilP:0, map:0, ff:0, power:0, torque:0 }, engineData: { map:0, cht:20, oilT:20, oilP:0, fuelFlow:0, power:0, torque:0 }, flapSel: 0, flapDeg: 0, sbkSel: 0, sbk: 0, gearSel: 1, gearPos: 1, gearWarnT: 0, gearOvT: 0, propStrike: false, trim: 0.25, de: 0, da: 0, dr: 0, steer: 0, brake: 0, parking: true,
+  Object.assign(P, { thr: 0, pf: 0, rpm: 0, mix: 1, mag: 'both', engine: 'off', starter: 0, engineState: { rpm:0, cht:20, oilT:20, oilP:0, map:0, ff:0, power:0, torque:0 }, engineData: { map:0, cht:20, oilT:20, oilP:0, fuelFlow:0, power:0, torque:0 }, flapSel: 0, flapDeg: 0, sbkSel: 0, sbk: 0, gearSel: 1, gearPos: 1, gearWarnT: 0, gearOvT: 0, propStrike: false, trim: 0.25, de: 0, da: 0, dr: 0, steer: 0, brake: 0, parking: true,
     onGround: true, airT: 0, wasFlying: false, touch: null, stalled: false, fuel: 1, spinState: 0, spinDir: 0, spinEntry: 0, alphaPrev: 0, betaPrev: 0, alphaDot: 0, betaDot: 0, stallState: 0, stallSig: 0, stallDepth: 0, buffet: 0, wingDrop: 0, stallSign: 1, landingDampT: 0, inp: { pitch: 0, roll: 0, yaw: 0 } });
   for (const k of ['L', 'R', 'N', 'T', 'BF', 'BR']) P.gear[k] = Object.assign(P.gear[k] || {}, { comp: 0, prev: 0, spin: 0, contact: false, touchV: 0, warned: false });
   camDir.copy(P.fwd); look.yaw = 0; look.pitch = 0;
