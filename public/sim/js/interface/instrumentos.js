@@ -438,7 +438,7 @@ window.DFS_UI = () => ({ engine: P.engine !== 'off', land: landLightOn, rud: aut
   fl: P.flapDeg > 0.5 ? Math.round(P.flapDeg) + '°' : 'UP', trim: (P.trim >= 0 ? '▲' : '▼') + Math.abs(Math.round(P.trim * 100)), trimV: P.trim, q: QUAL[qual].name, zoom: (MAP_RANGES[mapZoom] / 1852).toFixed(1) + ' NM', flapSel: P.flapSel,
   camN: { cockpit: 'COCKPIT', chase: 'PERSEG.', tail: 'TRASEIRA', side: 'LATERAL', orbit: 'LIVRE' }[camMode], fuelS: { idle: 'CHAMAR', coming: 'A CAMINHO', ready: 'ABRIR', fueling: 'ABASTECENDO', returning: 'RETORNANDO' }[FUEL.state] });
 window.DFS_STAT = () => ({ ias: P.ias * KT, agl: Math.max(0, P.pos.y - 1.4 - surfaceAt(P.pos.x, P.pos.z)) * FT, msl: P.pos.y * FT, hdg: headingMag(), fps, pwr: P.thr, comb: fKg(P.fuel),
-  aut: P.fuel / (AC.burn0 + AC.burn1 * (P.engine === 'on' ? P.pf : 0.6)),
+  aut: P.fuel / ((P.engine === 'on' && P.engineData && P.engineData.propModel && P.engineData.fuelFlow > 1e-6) ? P.engineData.fuelFlow / AC.mf : (AC.burn0 + AC.burn1 * (P.engine === 'on' ? P.pf : 0.6))),   // C172 realista: consumo instantâneo do motor
   ete: (() => { const g = Math.hypot(P.vel.x, P.vel.z), tg = targetAirport(); return g > 10 ? Math.hypot(tg.x - P.pos.x, tg.z - P.pos.z) / g : -1; })() });
 function updateInfo() {
   const visited = airports.filter((a) => a.visited).length, tgt = targetAirport();
@@ -447,8 +447,11 @@ function updateInfo() {
   const col = tgt.visited ? 'var(--ok)' : 'var(--accent)', R = (k, v) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
   const wa = window.DFS_ATM && DFS_ATM.windInfoAt ? DFS_ATM.windInfoAt(P.pos.y, P.pos.x, P.pos.z) : null;
   const waTxt = wa ? `${pad3((wa.dir + MAGVAR) % 360)}° / ${Math.round(wa.kt)} kt` : '—';   // vento médio na altitude atual
+  const ed = P.engineData, onC172 = !!(ed && ed.propModel && window.DFS_CURRENT_AIRCRAFT !== 'pa46'), F = (c) => Math.round(c * 1.8 + 32);
+  const engHtml = onC172 ? `<div class="sec"><div class="st">MOTOR</div>${R('RPM', Math.round(P.rpm))}${R('MAP', (ed.map * 0.2953).toFixed(1) + ' inHg')}${R('Consumo', P.engine === 'on' ? Math.round(ed.fuelFlow * 3600 / 0.72) + ' L/h · ' + (ed.fuelFlow * 3600 / 0.72 / 3.785).toFixed(1) + ' gph' : '—')}${R('EGT · CHT', P.engine === 'on' || ed.egt > 150 ? F(ed.egt) + ' · ' + F(ed.cht) + ' °F' : '—')}${R('Mistura · magnetos', (P.mix >= 0.995 ? 'RICH' : P.mix <= 0.02 ? 'CUT' : Math.round(P.mix * 100) + '%') + ' · ' + ({ off: 'OFF', r: 'R', l: 'L', both: 'BOTH' }[P.mag] || 'BOTH'))}</div>` : '';
   $('info').innerHTML = `
     <div class="sec"><div class="st">VOO</div>${R('Velocidade solo', Math.round(P.vel.length() * KT) + ' kt')}${R('Altura (AGL)', Math.round(agl * FT) + ' ft')}${R('Altitude (MSL)', Math.round(P.pos.y * FT) + ' ft')}${R('Fator de carga', P.nz.toFixed(1) + ' G')}</div>
+    ${engHtml}
     <div class="sec"><div class="st">${tgt.visited ? 'AERÓDROMO MAIS PRÓXIMO' : 'PRÓXIMO A DESCOBRIR'}</div><div class="dest"><b style="color:${col}">${tgt.code}</b><span>${tgt.name}</span></div>
       ${R('Distância · rumo', `${(d / 1852).toFixed(1)} NM · ${pad3(bearingTo(tgt))}°`)}${R('Tempo estimado', ete)}${R('Pista · elevação', `${tgt.numA}/${tgt.numB} · ${Math.round(tgt.elev * FT)} ft`)}</div>
     <div class="sec env"><div class="st">AMBIENTE</div>${R('Tempo', `${WX[wxKey].name} · ${wx.vis >= 20000 ? '>20' : (wx.vis / 1000).toFixed(1)} km`)}${R('Vento', `${pad3((windDir + MAGVAR) % 360)}° / ${Math.round(windKt)} kt`)}${R('Vento (alt.)', waTxt)}${R('Hora', fmtTime(timeOfDay))}</div>
